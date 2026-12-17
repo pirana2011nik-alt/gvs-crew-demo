@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ГранВелСтрой · Бригады</title>
+  <style>
+    body { font: 16px system-ui, sans-serif; max-width: 560px; margin: auto; padding: 20px; color: #17243b; background: #f3f6fa; }
+    h1 { font-size: 24px; }
+    form, label { display: grid; gap: 8px; }
+    input, button { box-sizing: border-box; width: 100%; min-width: 0; padding: 12px; font: inherit; border: 1px solid #aebacc; border-radius: 8px; }
+    button { color: white; background: #2154a0; border: 0; }
+    ul { list-style: none; padding: 0; }
+    li { padding: 12px; margin-bottom: 8px; background: white; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Бригады «ГранВелСтрой»</h1>
+  <p>Тестовая версия. Не вводи реальные контакты.</p>
+  <form id="crew">
+    <label>Вид работ <input name="trade" placeholder="Например, штукатурка" required></label>
+    <label>Человек <input name="count" type="number" min="1" required></label>
+    <label>Свободны с <input name="available" type="date" required></label>
+    <button>Добавить</button>
+  </form>
+  <p><input id="search" type="search" aria-label="Поиск по виду работ" placeholder="Поиск по виду работ"></p>
+  <p id="status" role="status"></p>
+  <ul id="crews"></ul>
+  <script>
+    const key = 'granvelstroy-demo-crews';
+    const form = document.querySelector('#crew');
+    const search = document.querySelector('#search');
+    const list = document.querySelector('#crews');
+    const status = document.querySelector('#status');
+    let crews = [];
+    try {
+      crews = JSON.parse(localStorage.getItem(key) || '[]');
+    } catch {
+      status.textContent = 'Не удалось прочитать сохранённые записи.';
+    }
+    function showCrews() {
+      const query = search.value.trim().toLowerCase();
+      list.replaceChildren();
+      for (const crew of crews) {
+        if (!crew.trade.toLowerCase().includes(query)) continue;
+        const row = document.createElement('li');
+        row.textContent = crew.trade + ' · ' + crew.count + ' чел. · с ' +
+          crew.available.split('-').reverse().join('.');
+        list.append(row);
+      }
+      if (!list.children.length) {
+        const row = document.createElement('li');
+        row.textContent = query ? 'Совпадений нет.' : 'Пока нет бригад.';
+        list.append(row);
+      }
+    }
+    search.addEventListener('input', showCrews);
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const data = new FormData(form);
+      const trade = String(data.get('trade')).trim();
+      if (!trade) return;
+      const updated = [...crews, { trade, count: Number(data.get('count')), available: data.get('available') }];
+      try {
+        localStorage.setItem(key, JSON.stringify(updated));
+      } catch {
+        status.textContent = 'Этот браузер не разрешил сохранить запись.';
+        return;
+      }
+      crews = updated;
+      form.reset();
+      search.value = '';
+      showCrews();
+      status.textContent = 'Запись сохранена в браузере.';
+    });
+    showCrews();
+  </script>
+</body>
+</html>
