@@ -149,5 +149,133 @@ saveButton.onclick = async () => {
 
 };
 </script>
+<section>
 
+  <h2>Контакты</h2>
+
+  <button id="load-contacts" type="button">Показать контакты</button>
+
+  <p><label>Поиск по ФИО или телефону<br>
+
+    <input id="contact-search" type="search">
+
+  </label></p>
+
+  <p id="list-status" role="status"></p>
+
+  <ul id="contacts-list"></ul>
+
+</section>
+
+<script>
+
+{
+
+  const load = document.querySelector('#load-contacts');
+
+  const search = document.querySelector('#contact-search');
+
+  const list = document.querySelector('#contacts-list');
+
+  const status = document.querySelector('#list-status');
+
+  let contacts = [];
+
+  let loaded = false;
+
+  function renderContacts() {
+
+    if (!loaded) return;
+
+    const query = search.value.trim().toLowerCase();
+
+    const digits = /^[+\d\s()-]+$/.test(query) ? query.replace(/\D/g, '') : '';
+
+    const matches = contacts.filter(c => !query ||
+
+      c.full_name.toLowerCase().includes(query) ||
+
+      (digits && c.phone.replace(/\D/g, '').includes(digits)));
+
+    list.replaceChildren();
+
+    for (const c of matches) {
+
+      const item = document.createElement('li');
+
+      item.textContent = `${c.full_name} · ${c.phone}`;
+
+      list.append(item);
+
+    }
+
+    status.textContent = matches.length ? `Найдено: ${matches.length}` : 'Ничего не найдено.';
+
+  }
+
+  search.addEventListener('input', renderContacts);
+
+  load.onclick = async () => {
+
+    if (!tg?.initData) {
+
+      status.textContent = 'Открой страницу из Telegram-бота.';
+
+      return;
+
+    }
+
+    load.disabled = true;
+
+    loaded = false;
+
+    contacts = [];
+
+    list.replaceChildren();
+
+    status.textContent = 'Загружаем…';
+
+    try {
+
+      const res = await fetch('https://scapvbifotpvbwyavwya.supabase.co/functions/v1/gvs-auth', {
+
+        method: 'POST',
+
+        headers: { 'Content-Type': 'application/json' },
+
+        body: JSON.stringify({ initData: tg.initData, action: 'list_contacts' })
+
+      });
+
+      const data = await res.json().catch(() => null);
+
+      if (!res.ok || !Array.isArray(data?.contacts)) {
+
+        status.textContent = 'Не удалось загрузить контакты. Код: ' + res.status;
+
+        return;
+
+      }
+
+      contacts = data.contacts;
+
+      loaded = true;
+
+      renderContacts();
+
+    } catch {
+
+      status.textContent = 'Не удалось получить ответ от сервера.';
+
+    } finally {
+
+      load.disabled = false;
+
+    }
+
+  };
+
+}
+
+</script>
 </html>
