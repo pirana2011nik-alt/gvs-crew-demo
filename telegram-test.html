@@ -15,7 +15,19 @@
 <button id="check">Проверить вход</button>
 
 <p id="result" role="status"></p>
+<section aria-labelledby="new-contact-title">
 
+  <h2 id="new-contact-title">Новый контакт</h2>
+
+  <p><label>ФИО<br><input id="contact-name" type="text"></label></p>
+
+  <p><label>Телефон<br><input id="contact-phone" type="tel" placeholder="+375…"></label></p>
+
+  <button id="save-contact" type="button" disabled>Сохранить контакт</button>
+
+  <p id="save-result" role="status"></p>
+
+</section>
 <script>
 
 const tg = window.Telegram?.WebApp;
