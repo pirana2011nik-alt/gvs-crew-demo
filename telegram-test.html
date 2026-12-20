@@ -61,7 +61,17 @@ button.onclick = async () => {
       ? 'Вход подтверждён. Твой Telegram ID: ' + data.telegramId
 
       : 'Вход не подтверждён. Код: ' + res.status;
+    if (res.ok && data?.ok) {
 
+      const c = data.contact;
+
+      result.textContent = c
+
+        ? `${c.full_name} · ${c.trade} · свободен с ${c.available_from.split('-').reverse().join('.')}`
+
+        : 'Вход подтверждён, но тестовая карточка не найдена.';
+
+    }
   } catch {
 
     result.textContent = 'Не удалось связаться с сервером.';
