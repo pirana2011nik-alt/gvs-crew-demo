@@ -95,7 +95,59 @@ button.onclick = async () => {
   }
 
 };
+const saveButton = document.querySelector('#save-contact');
 
+const saveResult = document.querySelector('#save-result');
+
+saveButton.disabled = !tg?.initData;
+
+saveButton.onclick = async () => {
+
+  const fullName = document.querySelector('#contact-name').value.trim();
+
+  const phone = document.querySelector('#contact-phone').value.replace(/[\s()-]/g, '');
+
+  if (fullName !== 'Тестовый контакт 2' || phone !== '+12025550143') {
+
+    saveResult.textContent = 'Для теста введи: Тестовый контакт 2, +12025550143';
+
+    return;
+
+  }
+
+  saveButton.disabled = true;
+
+  saveResult.textContent = 'Сохраняем…';
+
+  try {
+
+    const response = await fetch('https://scapvbifotpvbwyavwya.supabase.co/functions/v1/gvs-auth', {
+
+      method: 'POST',
+
+      headers: { 'Content-Type': 'application/json' },
+
+      body: JSON.stringify({ initData: tg.initData, action: 'add_contact', fullName, phone })
+
+    });
+
+    saveResult.textContent = response.status === 201 ? 'Контакт сохранён.'
+
+      : response.status === 409 ? 'Такой номер уже есть. Дубль не создан.'
+
+      : 'Контакт не сохранён. Код: ' + response.status;
+
+  } catch {
+
+    saveResult.textContent = 'Не удалось получить ответ от сервера.';
+
+  } finally {
+
+    saveButton.disabled = false;
+
+  }
+
+};
 </script>
 
 </html>
