@@ -1,0 +1,79 @@
+<!doctype html>
+
+<html lang="ru">
+
+<meta charset="utf-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Проверка входа «ГранВелСтрой»</title>
+
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+<h1>Проверка входа</h1>
+
+<button id="check">Проверить вход</button>
+
+<p id="result" role="status"></p>
+
+<script>
+
+const tg = window.Telegram?.WebApp;
+
+const button = document.querySelector('#check');
+
+const result = document.querySelector('#result');
+
+tg?.ready();
+
+button.onclick = async () => {
+
+  const initData = tg?.initData;
+
+  if (!initData) {
+
+    result.textContent = 'Открой эту страницу кнопкой внутри бота.';
+
+    return;
+
+  }
+
+  button.disabled = true;
+
+  result.textContent = 'Проверяем…';
+
+  try {
+
+    const res = await fetch('https://scapvbifotpvbwyavwya.supabase.co/functions/v1/gvs-auth', {
+
+      method: 'POST',
+
+      headers: { 'Content-Type': 'application/json' },
+
+      body: JSON.stringify({ initData })
+
+    });
+
+    const data = await res.json().catch(() => null);
+
+    result.textContent = res.ok && data?.ok
+
+      ? 'Вход подтверждён. Твой Telegram ID: ' + data.telegramId
+
+      : 'Вход не подтверждён. Код: ' + res.status;
+
+  } catch {
+
+    result.textContent = 'Не удалось связаться с сервером.';
+
+  } finally {
+
+    button.disabled = false;
+
+  }
+
+};
+
+</script>
+
+</html>
