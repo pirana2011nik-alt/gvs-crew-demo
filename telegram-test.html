@@ -165,6 +165,16 @@ saveButton.onclick = async () => {
 
   <ul id="contacts-list"></ul>
 
+  <form id="call-card" hidden>
+    <h3 id="call-name"></h3>
+    <p id="call-phone"></p>
+    <p><label>Итог звонка<br><textarea id="call-note" rows="4" maxlength="2000"></textarea></label></p>
+    <p><label>Когда перезвонить (время Минска)<br><input id="call-at" type="datetime-local"></label></p>
+    <button id="call-save" type="submit">Сохранить</button>
+    <button id="call-close" type="button">Закрыть</button>
+    <p id="call-status" role="status"></p>
+  </form>
+
 </section>
 
 <script>
@@ -178,6 +188,74 @@ saveButton.onclick = async () => {
   const list = document.querySelector('#contacts-list');
 
   const status = document.querySelector('#list-status');
+
+  const byId = id => document.getElementById(id);
+  const card = byId('call-card');
+  const note = byId('call-note');
+  const date = byId('call-at');
+  const save = byId('call-save');
+  const close = byId('call-close');
+  const callStatus = byId('call-status');
+  const testPhone = '+12025550143';
+  let active = null;
+  let saving = false;
+
+  function openContact(contact) {
+    if (saving) return;
+    active = contact;
+    const editable = contact.phone === testPhone;
+    byId('call-name').textContent = contact.full_name;
+    byId('call-phone').textContent = contact.phone;
+    note.value = contact.last_call_note ?? '';
+    date.value = contact.callback_at ?? '';
+    note.readOnly = date.readOnly = !editable;
+    save.hidden = !editable;
+    callStatus.textContent = editable ? '' : 'Редактирование пока включено только для тестового контакта 2.';
+    card.hidden = false;
+    card.scrollIntoView({ block: 'nearest' });
+  }
+
+  close.onclick = () => {
+    card.hidden = true;
+    active = null;
+  };
+
+  card.onsubmit = async event => {
+    event.preventDefault();
+    if (saving || active?.phone !== testPhone) return;
+    if (!tg?.initData) {
+      callStatus.textContent = 'Открой страницу из Telegram-бота.';
+      return;
+    }
+    const contact = active;
+    const callNote = note.value.trim();
+    const callbackAt = date.value || null;
+    saving = true;
+    save.disabled = close.disabled = load.disabled = note.disabled = date.disabled = true;
+    callStatus.textContent = 'Сохраняем…';
+    try {
+      const res = await fetch('https://scapvbifotpvbwyavwya.supabase.co/functions/v1/gvs-auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ initData: tg.initData, action: 'save_call', contactId: String(contact.id), callNote, callbackAt })
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        callStatus.textContent = res.status === 401
+          ? 'Закрой мини-приложение и открой его снова из бота.'
+          : 'Не удалось сохранить. Код: ' + res.status;
+        return;
+      }
+      contact.last_call_note = callNote;
+      contact.callback_at = callbackAt;
+      callStatus.textContent = 'Сохранено.';
+    } catch {
+      callStatus.textContent = 'Не удалось получить ответ от сервера.';
+    } finally {
+      saving = false;
+      save.disabled = close.disabled = load.disabled = note.disabled = date.disabled = false;
+    }
+  };
 
   let contacts = [];
 
@@ -203,7 +281,11 @@ saveButton.onclick = async () => {
 
       const item = document.createElement('li');
 
-      item.textContent = `${c.full_name} · ${c.phone}`;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = c.full_name + ' · ' + c.phone;
+      button.onclick = () => openContact(c);
+      item.append(button);
 
       list.append(item);
 
@@ -226,6 +308,7 @@ saveButton.onclick = async () => {
     }
 
     load.disabled = true;
+    close.onclick();
 
     loaded = false;
 
