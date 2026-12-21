@@ -167,7 +167,17 @@ saveButton.onclick = async () => {
 
   <form id="call-card" hidden>
     <h3 id="call-name"></h3>
+    
     <p id="call-phone"></p>
+    <fieldset id="call-draft" hidden>
+      <legend>Черновик из заметки (тест)</legend>
+      <p>Пока работает без ИИ, прямо на этой странице. Используй вымышленные данные.</p>
+      <label>Заметка после звонка<br><textarea id="draft-input" rows="3" maxlength="2000" placeholder="Занят до пятницы. Перезвонить завтра в 10:00"></textarea></label>
+      <p><button id="draft-prepare" type="button">Подготовить черновик</button>
+      <button id="draft-use" type="button" hidden>Подставить в карточку</button></p>
+      <p id="draft-result" role="status" style="white-space:pre-line"></p>
+    </fieldset>
+    
     <p><label>Итог звонка<br><textarea id="call-note" rows="4" maxlength="2000"></textarea></label></p>
     <p><label>Когда перезвонить (время Минска)<br><input id="call-at" type="datetime-local"></label></p>
     <button id="call-save" type="submit">Сохранить</button>
@@ -200,6 +210,74 @@ saveButton.onclick = async () => {
   let active = null;
   let saving = false;
 
+  const draftPane = byId('call-draft');
+  const draftInput = byId('draft-input');
+  const draftPrepare = byId('draft-prepare');
+  const draftUse = byId('draft-use');
+  const draftResult = byId('draft-result');
+  let suggestion = null;
+
+  function buildCallDraft(raw, now = new Date()) {
+    const text = raw.trim();
+    const marker = /(?:^|[\s.!?;,])перезвонить(?=\s)/i.exec(text);
+    if (!marker) return { note: text, at: '', uncertain: false };
+    const tail = text.slice(marker.index + marker[0].length).trim();
+    const hit = /^(?:(сегодня|завтра|послезавтра)|(\d{1,2})\.(\d{1,2})(?:\.(20\d{2}))?)\s+(?:в\s+)?(\d{1,2}):(\d{2})\s*[.!]?$/i.exec(tail);
+    if (!hit) return { note: text, at: '', uncertain: true };
+    const [, relative, dd, mm, yyyy, hh, min] = hit;
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Europe/Minsk', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    }).formatToParts(now).map(p => [p.type, p.value]));
+    const pad = n => String(n).padStart(2, '0');
+    const today = Date.UTC(+parts.year, +parts.month - 1, +parts.day);
+    const hour = +hh, minute = +min;
+    if (hour > 23 || minute > 59) return { note: text, at: '', uncertain: true };
+    let target;
+    if (relative) {
+      const days = { сегодня: 0, завтра: 1, послезавтра: 2 }[relative.toLowerCase()];
+      target = new Date(today + days * 86400000);
+    } else {
+      const year = +(yyyy ?? parts.year);
+      target = new Date(Date.UTC(year, +mm - 1, +dd));
+      if (target.getUTCFullYear() !== year || target.getUTCMonth() !== +mm - 1 || target.getUTCDate() !== +dd) {
+        return { note: text, at: '', uncertain: true };
+      }
+    }
+    const at = target.toISOString().slice(0, 10) + 'T' + pad(hour) + ':' + pad(minute);
+    if (at <= parts.year + '-' + parts.month + '-' + parts.day + 'T' + parts.hour + ':' + parts.minute) {
+      return { note: text, at: '', uncertain: true };
+    }
+    return { note: text.slice(0, marker.index + (/[.!?]/.test(marker[0][0]) ? 1 : 0)).trim().replace(/[,;]+$/, ''), at, uncertain: false };
+  }
+
+  function clearDraft() {
+    suggestion = null;
+    draftUse.hidden = true;
+    draftResult.textContent = '';
+  }
+  draftInput.addEventListener('input', clearDraft);
+  draftPrepare.onclick = () => {
+    if (saving || active?.phone !== testPhone) return;
+    clearDraft();
+    if (!draftInput.value.trim()) {
+      draftResult.textContent = 'Сначала введи заметку.';
+      return;
+    }
+    suggestion = buildCallDraft(draftInput.value);
+    const display = suggestion.at ? suggestion.at.slice(0, 10).split('-').reverse().join('.') + ' в ' + suggestion.at.slice(11) + ' (Минск)' : '';
+    draftResult.textContent = 'Итог: ' + (suggestion.note || 'без изменений') + '\n' +
+      (display ? 'Перезвонить: ' + display : suggestion.uncertain ? 'Время не распознано. Укажи его вручную; имеющаяся дата не изменится.' : 'Дата без изменений.');
+    draftUse.hidden = false;
+  };
+  draftUse.onclick = () => {
+    if (!suggestion || saving || active?.phone !== testPhone) return;
+    if (suggestion.note) note.value = suggestion.note;
+    if (suggestion.at) date.value = suggestion.at;
+    clearDraft();
+    callStatus.textContent = 'Поля заполнены, но не сохранены. Проверь и нажми «Сохранить».';
+  };
+
   function openContact(contact) {
     if (saving) return;
     active = contact;
@@ -210,6 +288,9 @@ saveButton.onclick = async () => {
     date.value = contact.callback_at ?? '';
     note.readOnly = date.readOnly = !editable;
     save.hidden = !editable;
+    draftPane.hidden = !editable;
+    draftInput.value = "";
+    clearDraft();
     callStatus.textContent = editable ? '' : 'Редактирование пока включено только для тестового контакта 2.';
     card.hidden = false;
     card.scrollIntoView({ block: 'nearest' });
