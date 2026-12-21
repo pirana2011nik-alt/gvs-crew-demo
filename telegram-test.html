@@ -219,36 +219,51 @@ saveButton.onclick = async () => {
 
   function buildCallDraft(raw, now = new Date()) {
     const text = raw.trim();
-    const marker = /(?:^|[\s.!?;,])перезвонить(?=\s)/i.exec(text);
-    if (!marker) return { note: text, at: '', uncertain: false };
-    const tail = text.slice(marker.index + marker[0].length).trim();
-    const hit = /^(?:(сегодня|завтра|послезавтра)|(\d{1,2})\.(\d{1,2})(?:\.(20\d{2}))?)\s+(?:в\s+)?(\d{1,2}):(\d{2})\s*[.!]?$/i.exec(tail);
-    if (!hit) return { note: text, at: '', uncertain: true };
-    const [, relative, dd, mm, yyyy, hh, min] = hit;
+    const markers = [...text.matchAll(/(?:^|[\s.!?;,])(перезвонить|позвонить|набрать)(?=\s)/gi)];
+    if (!markers.length) return { note: text, at: '', uncertain: false };
+    const uncertain = { note: text, at: '', uncertain: true };
+    if (markers.length !== 1) return uncertain;
+    const marker = markers[0];
+    const prefix = text.slice(0, marker.index + (/[.!?]/.test(marker[0][0]) ? 1 : 0)).trim();
+    if (/(?:^|\s)(?:не|не нужно|не надо|нельзя|не стоит|без необходимости)$/i.test(prefix)) return uncertain;
+    const tail = text.slice(marker.index + marker[0].length).trim().toLowerCase();
+    const hit = /^(.+?)\s+(?:(?:в\s+)(\d{1,2})(?::(\d{2}))?|(\d{1,2}):(\d{2}))\s*[.!]?$/i.exec(tail);
+    if (!hit) return uncertain;
+    const [, wording, hourWithV, minuteWithV, bareHour, bareMinute] = hit;
+    const hour = Number(hourWithV ?? bareHour);
+    const minute = Number(minuteWithV ?? bareMinute ?? 0);
+    if (hour > 23 || minute > 59) return uncertain;
     const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
       timeZone: 'Europe/Minsk', year: 'numeric', month: '2-digit', day: '2-digit',
       hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
     }).formatToParts(now).map(p => [p.type, p.value]));
-    const pad = n => String(n).padStart(2, '0');
     const today = Date.UTC(+parts.year, +parts.month - 1, +parts.day);
-    const hour = +hh, minute = +min;
-    if (hour > 23 || minute > 59) return { note: text, at: '', uncertain: true };
+    const days = { сегодня: 0, завтра: 1, послезавтра: 2 };
+    const weekdays = { воскресенье: 0, понедельник: 1, вторник: 2, среду: 3, четверг: 4, пятницу: 5, субботу: 6 };
+    const dayWords = { один: 1, два: 2, три: 3, четыре: 4, пять: 5, шесть: 6, семь: 7 };
+    const weekday = wording.replace(/^в(?:о)?\s+/, '');
+    const offset = /^через\s+(?:(\d{1,2}|один|два|три|четыре|пять|шесть|семь)\s+)?(?:день|дня|дней)$/.exec(wording);
+    const fixed = /^(\d{1,2})\.(\d{1,2})(?:\.(20\d{2}))?$/.exec(wording);
     let target;
-    if (relative) {
-      const days = { сегодня: 0, завтра: 1, послезавтра: 2 }[relative.toLowerCase()];
-      target = new Date(today + days * 86400000);
-    } else {
+    if (Object.hasOwn(days, wording)) {
+      target = new Date(today + days[wording] * 86400000);
+    } else if (Object.hasOwn(weekdays, weekday)) {
+      const jump = (weekdays[weekday] - new Date(today).getUTCDay() + 7) % 7;
+      target = new Date(today + jump * 86400000);
+    } else if (offset) {
+      const count = offset[1] == null && wording === 'через день' ? 1 : (dayWords[offset[1]] ?? Number(offset[1]));
+      if (!Number.isInteger(count) || count < 1 || count > 30) return uncertain;
+      target = new Date(today + count * 86400000);
+    } else if (fixed) {
+      const [, dd, mm, yyyy] = fixed;
       const year = +(yyyy ?? parts.year);
       target = new Date(Date.UTC(year, +mm - 1, +dd));
-      if (target.getUTCFullYear() !== year || target.getUTCMonth() !== +mm - 1 || target.getUTCDate() !== +dd) {
-        return { note: text, at: '', uncertain: true };
-      }
-    }
+      if (target.getUTCFullYear() !== year || target.getUTCMonth() !== +mm - 1 || target.getUTCDate() !== +dd) return uncertain;
+    } else return uncertain;
+    const pad = n => String(n).padStart(2, '0');
     const at = target.toISOString().slice(0, 10) + 'T' + pad(hour) + ':' + pad(minute);
-    if (at <= parts.year + '-' + parts.month + '-' + parts.day + 'T' + parts.hour + ':' + parts.minute) {
-      return { note: text, at: '', uncertain: true };
-    }
-    return { note: text.slice(0, marker.index + (/[.!?]/.test(marker[0][0]) ? 1 : 0)).trim().replace(/[,;]+$/, ''), at, uncertain: false };
+    if (at <= parts.year + '-' + parts.month + '-' + parts.day + 'T' + parts.hour + ':' + parts.minute) return uncertain;
+    return { note: prefix.replace(/[,;]+$/, ''), at, uncertain: false };
   }
 
   function clearDraft() {
