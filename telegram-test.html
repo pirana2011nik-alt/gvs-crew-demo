@@ -45,6 +45,18 @@
   #call-draft button,#call-card > button{margin:4px 4px 0 0}
   [hidden]{display:none!important}
   @media(max-width:370px){.gvs-shell{padding-right:10px;padding-left:10px}.gvs-header,.gvs-panel{padding:14px}#call-draft button,#call-card > button{width:100%;margin-right:0}}
+  select{width:100%;min-width:0;min-height:44px;font:inherit;font-weight:450;background:white;color:var(--ink);border:1px solid #aebacc;border-radius:9px;padding:8px;margin-top:5px}
+  fieldset{border:1px solid var(--line);min-inline-size:0;margin:12px 0;border-radius:12px;padding:12px}
+  legend{font-weight:720;color:var(--blue-dark)}
+  .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}
+  .pair label{min-width:0;font-size:14px}
+  .pair input,.pair select{font-size:16px;font-weight:450}
+  small{color:var(--muted);display:block;font-size:14px;line-height:1.4;margin:8px 0}
+  #contacts-list button span{display:block;font-weight:450;font-size:14px;margin-top:4px}
+  #contacts-list button strong{display:block;font-size:15px;margin-top:6px}
+  #contacts-list button.ready{border-left:4px solid #087768;background:#edfaf6;color:#075446}
+  #reset-search{background:white;color:var(--blue-dark);border-color:var(--line);width:100%}
+  @media(max-width:360px){.pair{grid-template-columns:1fr}}
 </style>
 <title>Контакты · ГранВелСтрой</title>
 
@@ -70,8 +82,15 @@
 
   <p>Только вымышленные контакты. Пример: «Тестовый контакт 3», +12025550144.</p>
 
-  <p><label>Специальность<br><input id="new-trade" maxlength="60" placeholder="Сварщик"></label></p>
-    <p><label>Свободен с<br><input type="date" id="new-date" min="2000-01-01" max="2099-12-31"></label></p>
+  <div class="pair"><label>Тип<select id="new-kind"><option value="">Выберите</option><option value="worker">Рабочий</option><option value="crew">Бригада</option></select></label>
+    <label>Человек<input id="new-count" type="number" min="1" max="9999" step="1" inputmode="numeric" disabled></label></div>
+    <label>Занятость<select id="new-state"><option value="unknown">Уточнить</option><option value="free">Свободен</option><option value="busy">Занят</option></select></label>
+    <p><label>Специальность<br><input id="new-trade" maxlength="60" placeholder="Сварщик"></label></p>
+    <p><label>Дата освобождения<br><input type="date" id="new-date" min="2000-01-01" max="2099-12-31"></label></p>
+    <small>«Свободен» означает подтверждённую готовность с указанного дня включительно. Для занятых дата ориентировочная. Статус меняется вручную. Без даты карточка не участвует в подборе на день.</small>
+    <div class="pair"><label>Условие<select id="new-unit"><option value="">Без ставки</option><option value="hour">За час</option><option value="shift">За смену</option><option value="m2">За м²</option><option value="deal">Договорная</option></select></label>
+    <label>Ставка, BYN<input id="new-rate" type="text" inputmode="decimal" maxlength="10" placeholder="0,00" disabled></label></div>
+    <small>Ставка за работу всего состава. Без пересчёта на человека.</small>
   <button id="save-contact" type="button" disabled>Сохранить контакт</button>
 
   <p id="save-result" role="status"></p>
@@ -132,13 +151,41 @@ button.onclick = async () => {
   }
 
 };
+const cardInput = (p,key) => document.getElementById(p+'-'+key);
+function fillCard(p,c={}) {
+  const field = k => cardInput(p,k);
+  field('kind').value=c.person_kind || '';
+  field('count').value=c.headcount ?? '';
+  field('state').value=c.work_status || 'unknown';
+  field('rate').value=c.rate_byn ?? '';
+  field('unit').value=c.rate_unit || '';
+  field('kind').onchange=()=>{
+    const k=field('kind').value;
+    field('count').disabled=k!=='crew';
+    if(k!=='crew') field('count').value=k==='worker'?'1':'';
+  };
+  field('unit').onchange=()=>{
+    field('rate').disabled=['','deal'].includes(field('unit').value);
+    if(field('rate').disabled) field('rate').value='';
+  };
+  field('kind').onchange();
+  field('unit').onchange();
+}
+fillCard('new');
 function profileFields(prefix) {
+  const f=k=>cardInput(prefix,k);
+  const person_kind=f('kind').value, headcount=Number(f('count').value);
+  const work_status=f('state').value, rate_unit=f('unit').value||null;
+  const rate_byn=f('rate').value.trim().replace(',','.')||null;
+  if (!person_kind || !headcount || !f('count').validity.valid) return null;
+  if(!f('rate').disabled && (!/^(?:0|[1-9]\d{0,6})(?:[.]\d{1,2})?$/.test(rate_byn||'') || Number(rate_byn)<=0)) return null;
+  const card={person_kind,headcount,work_status,rate_unit,rate_byn};
   const trade = document.getElementById(prefix+'-trade').value.trim() || null;
   const date = document.getElementById(prefix+'-date');
   if (!date.validity.valid || (trade && !/^[\p{L}][\p{L} -]{0,59}$/u.test(trade))) return null;
-  return { trade, available_from: date.value || null };
+  return { card, trade, available_from: date.value || null };
 }
-const invalidProfile = 'Проверь дату и специальность. Используй буквы, пробел и дефис.';
+const invalidProfile = 'Выбери тип, укажи 1–9999 человек. Проверь дату, специальность и ставку (от 0,01 до 9 999 999,99 BYN).';
 const saveButton = document.querySelector('#save-contact');
 
 const saveResult = document.querySelector('#save-result');
@@ -178,8 +225,8 @@ saveButton.onclick = async () => {
 
     });
 
-    if (response.status === 201 && !(await response.json()).crew_saved) {
-      saveResult.textContent = 'Контакт создан. Проверь специальность и дату в списке.';
+    if (response.status === 201 && !(await response.json()).card_saved) {
+      saveResult.textContent = 'Контакт создан. Сохранение новых полей не подтверждено. Проверь карточку.';
       return;
     }
     saveResult.textContent = response.status === 201 ? 'Контакт сохранён.'
@@ -189,6 +236,7 @@ saveButton.onclick = async () => {
       : 'Контакт не сохранён. Код: ' + response.status;
 
     if (response.status === 201) {
+      fillCard('new');
       document.querySelector('#new-date').value = '';
       document.querySelector('#new-trade').value = '';
       document.querySelector('#contact-name').value = '';
@@ -219,24 +267,35 @@ saveButton.onclick = async () => {
   </label></p>
 
   <fieldset id="crew" hidden>
-    <legend>Подбор бригады</legend>
+    <legend>Подбор исполнителей</legend>
     <label>Специальность<br><select id="trade" style="font-size:16px;max-width:100%"></select></label>
-    <p><label>Нужна на дату<br><input type="date" id="needed"></label></p>
-    <small>При выборе даты скрыты бригады без известной даты освобождения.</small>
+    <div class="pair"><label>Тип<select id="kind-filter"><option value="">Все</option><option value="worker">Рабочий</option><option value="crew">Бригада</option></select></label>
+    <label>Занятость<select id="state-filter"><option value="">Все</option><option value="unknown">Уточнить</option><option value="free">Свободен</option><option value="busy">Занят</option></select></label></div>
+    <label>Минимум человек<input id="minimum" type="number" min="1" max="9999" step="1" placeholder="Любое число" inputmode="numeric"></label>
+    <p><label>Начало работ<br><input type="date" id="needed"></label></p>
+    <small>На дату показаны только свободные с подтверждённой датой не позже выбранной. Для остальных очистите дату.</small>
+    <button type="button" id="reset-search">Сбросить поиск</button>
   </fieldset>
   <p id="list-status" role="status"></p>
 
   <ul id="contacts-list"></ul>
 
-  <form id="call-card" hidden>
+  <form id="call-card" novalidate hidden>
     <h3 id="call-name"></h3>
     
     <p id="call-phone"></p>
     <fieldset id="profile">
-    <legend>Данные бригады</legend>
+    <legend>Данные исполнителя</legend>
+    <div class="pair"><label>Тип<select id="edit-kind"><option value="">Выберите</option><option value="worker">Рабочий</option><option value="crew">Бригада</option></select></label>
+    <label>Человек<input id="edit-count" type="number" min="1" max="9999" step="1" inputmode="numeric" disabled></label></div>
+    <label>Занятость<select id="edit-state"><option value="unknown">Уточнить</option><option value="free">Свободен</option><option value="busy">Занят</option></select></label>
     <p><label>Специальность<br><input id="edit-trade" maxlength="60" placeholder="Сварщик"></label></p>
-    <p><label>Свободен с<br><input type="date" id="edit-date" min="2000-01-01" max="2099-12-31"></label></p>
-    <button type="button" id="update">Сохранить данные бригады</button>
+    <p><label>Дата освобождения<br><input type="date" id="edit-date" min="2000-01-01" max="2099-12-31"></label></p>
+    <small>«Свободен» означает подтверждённую готовность с указанного дня включительно. Для занятых дата ориентировочная. Статус меняется вручную. Без даты карточка не участвует в подборе на день.</small>
+    <div class="pair"><label>Условие<select id="edit-unit"><option value="">Без ставки</option><option value="hour">За час</option><option value="shift">За смену</option><option value="m2">За м²</option><option value="deal">Договорная</option></select></label>
+    <label>Ставка, BYN<input id="edit-rate" type="text" inputmode="decimal" maxlength="10" placeholder="0,00" disabled></label></div>
+    <small>Ставка за работу всего состава. Без пересчёта на человека.</small>
+    <button type="button" id="update">Сохранить карточку</button>
     <p role="status" id="updated"></p>
     </fieldset>
     <fieldset id="call-draft" hidden>
@@ -250,7 +309,7 @@ saveButton.onclick = async () => {
     
     <p><label>Итог звонка<br><textarea id="call-note" rows="4" maxlength="2000"></textarea></label></p>
     <p><label>Когда перезвонить (время Минска)<br><input id="call-at" type="datetime-local"></label></p>
-    <button id="call-save" type="submit">Сохранить</button>
+    <button id="call-save" type="submit">Сохранить звонок</button>
     <button id="call-close" type="button">Закрыть</button>
     <p id="call-status" role="status"></p>
   </form>
@@ -372,6 +431,7 @@ saveButton.onclick = async () => {
     date.value = contact.callback_at ?? '';
     byId('profile').hidden = !editable;
     byId('updated').textContent = '';
+    fillCard('edit',contact);
     byId('edit-trade').value = contact.trade ?? '';
     byId('edit-date').value = contact.available_from ?? '';
     note.readOnly = date.readOnly = !editable;
@@ -389,6 +449,9 @@ saveButton.onclick = async () => {
     active = null;
   };
 
+  byId('profile').onkeydown = event => {
+    if (event.key==='Enter' && event.target.tagName==='INPUT') event.preventDefault();
+  };
   byId('update').onclick = async () => {
     if (saving || !tg?.initData || !isDemoContact(active?.full_name, active?.phone)) return;
     const fields = profileFields('edit');
@@ -403,14 +466,14 @@ saveButton.onclick = async () => {
         body:JSON.stringify({initData:tg.initData, action:'update_crew',contactId:String(contact.id),...fields})
       });
       const data = await response.json();
-      if (!response.ok || !data.ok || !data.crew_saved) {
+      if (!response.ok || !data.ok || !data.card_saved) {
         msg.textContent = 'Сохранение не подтверждено. Код ' + response.status;
         return;
       }
-      Object.assign(contact,fields);
+      Object.assign(contact,fields.card,{trade:fields.trade,available_from:fields.available_from});
       refreshTrades();
       renderContacts();
-      msg.textContent = 'Данные бригады сохранены.';
+      msg.textContent = 'Данные исполнителя сохранены.';
     } catch { msg.textContent = 'Нет подтверждения. Проверь список.'; }
     finally { saving = save.disabled = load.disabled = close.disabled = byId('profile').disabled = false; }
   };
@@ -424,6 +487,7 @@ saveButton.onclick = async () => {
     }
     const contact = active;
     const callNote = note.value.trim();
+    if(!date.reportValidity()) return;
     const callbackAt = date.value || null;
     saving = true;
     save.disabled = close.disabled = load.disabled = note.disabled = date.disabled = true;
@@ -465,9 +529,20 @@ saveButton.onclick = async () => {
       trade.replaceChildren(new Option('Все', ''), ...trades.map(t => new Option(t,t)));
       if (trades.includes(previous)) trade.value = previous;
   }
+  const kindFilter=byId('kind-filter'), stateFilter=byId('state-filter'), minimum=byId('minimum');
+  kindFilter.onchange=stateFilter.onchange=minimum.oninput=renderContacts;
+  byId('reset-search').onclick=()=>{
+    kindFilter.value=stateFilter.value=minimum.value=search.value=needed.value=trade.value='';
+    renderContacts();
+  };
   function available(c) {
+    if(kindFilter.value && c.person_kind!==kindFilter.value) return false;
+    if(stateFilter.value && (c.work_status||'unknown')!==stateFilter.value) return false;
+    if(!minimum.validity.valid || (minimum.value && !(c.headcount>=Number(minimum.value)))) return false;
     if (trade.value && c.trade !== trade.value) return false;
+    if (!needed.validity.valid) return false;
     if (!needed.value) return true;
+    if (c.work_status!=='free' || !c.headcount) return false;
     const d = c.available_from;
     return /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d)) &&
       new Date(d).toISOString().slice(0,10) === d && d <= needed.value;
@@ -495,9 +570,17 @@ saveButton.onclick = async () => {
 
       const button = document.createElement('button');
       button.type = 'button';
-      button.textContent = c.full_name + ' · ' + c.phone;
-      if (c.trade) button.textContent += ' · ' + c.trade;
-      if (c.available_from) button.textContent += ' · с ' + c.available_from.split('-').reverse().join('.');
+      const kind=({worker:'Рабочий',crew:'Бригада'})[c.person_kind]||'Тип не указан';
+      const state=({free:'Свободен',busy:'Занят'})[c.work_status]||'Уточнить';
+      const unit=({hour:'час',shift:'смену',m2:'м²'})[c.rate_unit];
+      const price=unit?String(c.rate_byn).replace('.',',')+' BYN за '+unit:c.rate_unit==='deal'?'Договорная':'Без ставки';
+      const day=c.available_from?.split('-').reverse().join('.');
+      button.textContent=[c.trade||'Без специальности',kind,c.headcount?c.headcount+' чел.':'Состав неизвестен'].join(' · ');
+      const line=(tag,text)=>{const el=document.createElement(tag); el.textContent=text; button.append(el);};
+      line('strong',state+(day?(c.work_status==='free'?' с ':' · ориентир ')+day:' · дата неизвестна'));
+      line('span',price);
+      line('span',c.full_name+' · '+c.phone);
+      button.classList.toggle('ready',Boolean(day && c.work_status==='free'));
       button.onclick = () => openContact(c);
       item.append(button);
 
@@ -505,6 +588,7 @@ saveButton.onclick = async () => {
 
     }
 
+    if(!minimum.validity.valid){status.textContent='Укажи целое число от 1 до 9999.';return;}
     status.textContent = matches.length ? `Найдено: ${matches.length}` : 'Ничего не найдено.';
 
   }
@@ -556,7 +640,7 @@ saveButton.onclick = async () => {
 
       contacts = data.contacts;
       refreshTrades();
-      needed.value = '';
+      byId('reset-search').click();
       byId('crew').hidden = false;
 
       loaded = true;
