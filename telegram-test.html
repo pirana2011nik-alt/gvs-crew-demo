@@ -70,6 +70,8 @@
 
   <p>Только вымышленные контакты. Пример: «Тестовый контакт 3», +12025550144.</p>
 
+  <p><label>Специальность<br><input id="new-trade" maxlength="60" placeholder="Сварщик"></label></p>
+    <p><label>Свободен с<br><input type="date" id="new-date" min="2000-01-01" max="2099-12-31"></label></p>
   <button id="save-contact" type="button" disabled>Сохранить контакт</button>
 
   <p id="save-result" role="status"></p>
@@ -130,6 +132,13 @@ button.onclick = async () => {
   }
 
 };
+function profileFields(prefix) {
+  const trade = document.getElementById(prefix+'-trade').value.trim() || null;
+  const date = document.getElementById(prefix+'-date');
+  if (!date.validity.valid || (trade && !/^[\p{L}][\p{L} -]{0,59}$/u.test(trade))) return null;
+  return { trade, available_from: date.value || null };
+}
+const invalidProfile = 'Проверь дату и специальность. Используй буквы, пробел и дефис.';
 const saveButton = document.querySelector('#save-contact');
 
 const saveResult = document.querySelector('#save-result');
@@ -150,6 +159,9 @@ saveButton.onclick = async () => {
 
   }
 
+  if (!tg?.initData) return;
+  const fields = profileFields('new');
+  if (!fields) { saveResult.textContent = invalidProfile; return; }
   saveButton.disabled = true;
 
   saveResult.textContent = 'Сохраняем…';
@@ -162,10 +174,14 @@ saveButton.onclick = async () => {
 
       headers: { 'Content-Type': 'application/json' },
 
-      body: JSON.stringify({ initData: tg.initData, action: 'add_contact', fullName, phone })
+      body: JSON.stringify({ initData: tg.initData, action: 'add_contact', fullName, phone, ...fields })
 
     });
 
+    if (response.status === 201 && !(await response.json()).crew_saved) {
+      saveResult.textContent = 'Контакт создан. Проверь специальность и дату в списке.';
+      return;
+    }
     saveResult.textContent = response.status === 201 ? 'Контакт сохранён.'
 
       : response.status === 409 ? 'Такой номер уже есть. Дубль не создан.'
@@ -173,6 +189,8 @@ saveButton.onclick = async () => {
       : 'Контакт не сохранён. Код: ' + response.status;
 
     if (response.status === 201) {
+      document.querySelector('#new-date').value = '';
+      document.querySelector('#new-trade').value = '';
       document.querySelector('#contact-name').value = '';
       document.querySelector('#contact-phone').value = '';
     }
@@ -200,6 +218,12 @@ saveButton.onclick = async () => {
 
   </label></p>
 
+  <fieldset id="crew" hidden>
+    <legend>Подбор бригады</legend>
+    <label>Специальность<br><select id="trade" style="font-size:16px;max-width:100%"></select></label>
+    <p><label>Нужна на дату<br><input type="date" id="needed"></label></p>
+    <small>При выборе даты скрыты бригады без известной даты освобождения.</small>
+  </fieldset>
   <p id="list-status" role="status"></p>
 
   <ul id="contacts-list"></ul>
@@ -208,6 +232,13 @@ saveButton.onclick = async () => {
     <h3 id="call-name"></h3>
     
     <p id="call-phone"></p>
+    <fieldset id="profile">
+    <legend>Данные бригады</legend>
+    <p><label>Специальность<br><input id="edit-trade" maxlength="60" placeholder="Сварщик"></label></p>
+    <p><label>Свободен с<br><input type="date" id="edit-date" min="2000-01-01" max="2099-12-31"></label></p>
+    <button type="button" id="update">Сохранить данные бригады</button>
+    <p role="status" id="updated"></p>
+    </fieldset>
     <fieldset id="call-draft" hidden>
       <legend>Черновик из заметки (тест)</legend>
       <p>Пока работает без ИИ, прямо на этой странице. Используй вымышленные данные.</p>
@@ -339,6 +370,10 @@ saveButton.onclick = async () => {
     byId('call-phone').textContent = contact.phone;
     note.value = contact.last_call_note ?? '';
     date.value = contact.callback_at ?? '';
+    byId('profile').hidden = !editable;
+    byId('updated').textContent = '';
+    byId('edit-trade').value = contact.trade ?? '';
+    byId('edit-date').value = contact.available_from ?? '';
     note.readOnly = date.readOnly = !editable;
     save.hidden = !editable;
     draftPane.hidden = !editable;
@@ -352,6 +387,32 @@ saveButton.onclick = async () => {
   close.onclick = () => {
     card.hidden = true;
     active = null;
+  };
+
+  byId('update').onclick = async () => {
+    if (saving || !tg?.initData || !isDemoContact(active?.full_name, active?.phone)) return;
+    const fields = profileFields('edit');
+    const msg = byId('updated');
+    if (!fields) { msg.textContent = invalidProfile; return; }
+    const contact = active;
+    saving = save.disabled = load.disabled = close.disabled = byId('profile').disabled = true;
+    msg.textContent = 'Сохраняем…';
+    try {
+      const response = await fetch('https://scapvbifotpvbwyavwya.supabase.co/functions/v1/gvs-auth', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({initData:tg.initData, action:'update_crew',contactId:String(contact.id),...fields})
+      });
+      const data = await response.json();
+      if (!response.ok || !data.ok || !data.crew_saved) {
+        msg.textContent = 'Сохранение не подтверждено. Код ' + response.status;
+        return;
+      }
+      Object.assign(contact,fields);
+      refreshTrades();
+      renderContacts();
+      msg.textContent = 'Данные бригады сохранены.';
+    } catch { msg.textContent = 'Нет подтверждения. Проверь список.'; }
+    finally { saving = save.disabled = load.disabled = close.disabled = byId('profile').disabled = false; }
   };
 
   card.onsubmit = async event => {
@@ -395,6 +456,23 @@ saveButton.onclick = async () => {
 
   let loaded = false;
 
+  const trade = byId('trade');
+  const needed = byId('needed');
+  trade.onchange = needed.oninput = renderContacts;
+  function refreshTrades() {
+      const previous = trade.value;
+      const trades = [...new Set(contacts.map(c => c.trade).filter(Boolean))].sort();
+      trade.replaceChildren(new Option('Все', ''), ...trades.map(t => new Option(t,t)));
+      if (trades.includes(previous)) trade.value = previous;
+  }
+  function available(c) {
+    if (trade.value && c.trade !== trade.value) return false;
+    if (!needed.value) return true;
+    const d = c.available_from;
+    return /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d)) &&
+      new Date(d).toISOString().slice(0,10) === d && d <= needed.value;
+  }
+
   function renderContacts() {
 
     if (!loaded) return;
@@ -403,7 +481,7 @@ saveButton.onclick = async () => {
 
     const digits = /^[+\d\s()-]+$/.test(query) ? query.replace(/\D/g, '') : '';
 
-    const matches = contacts.filter(c => !query ||
+    const matches = contacts.filter(available).filter(c => !query ||
 
       c.full_name.toLowerCase().includes(query) ||
 
@@ -418,6 +496,8 @@ saveButton.onclick = async () => {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = c.full_name + ' · ' + c.phone;
+      if (c.trade) button.textContent += ' · ' + c.trade;
+      if (c.available_from) button.textContent += ' · с ' + c.available_from.split('-').reverse().join('.');
       button.onclick = () => openContact(c);
       item.append(button);
 
@@ -475,6 +555,9 @@ saveButton.onclick = async () => {
       }
 
       contacts = data.contacts;
+      refreshTrades();
+      needed.value = '';
+      byId('crew').hidden = false;
 
       loaded = true;
 
