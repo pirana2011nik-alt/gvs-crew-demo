@@ -14,7 +14,7 @@
   .gvs-header,.gvs-panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;min-width:0}
   .gvs-header{border-top:5px solid var(--blue);background:#fff}
   .gvs-eyebrow{margin:0 0 4px;color:var(--blue-dark);font-size:13px;font-weight:750;letter-spacing:.035em}
-  .gvs-test{margin:8px 0 14px;color:var(--muted);font-size:14px}
+  .gvs-test{margin:6px 0 0;color:var(--muted);font-size:14px}
   h1,h2,h3{line-height:1.2;overflow-wrap:anywhere}
   h1{font-size:clamp(25px,6vw,34px);margin:0}
   h2{font-size:22px;margin:0 0 14px}
@@ -29,8 +29,8 @@
   button:disabled{background:#e2e8f1;color:#435572;cursor:default}
   button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #6f9ee0;outline-offset:2px}
   #save-contact,#load-contacts{width:100%}
-  #check,#call-close,#draft-use{background:#e9f0fb;color:var(--blue-dark);border-color:#b9c9de}
-  #check:hover,#call-close:hover,#draft-use:hover{background:#dae7f8}
+  #call-close,#draft-use{background:#e9f0fb;color:var(--blue-dark);border-color:#b9c9de}
+  #call-close:hover,#draft-use:hover{background:#dae7f8}
   [role=status]{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
   [role=status]:empty{display:none}
   #contacts-list{list-style:none;padding:0;display:grid;gap:8px}
@@ -82,10 +82,6 @@
   <p class="gvs-eyebrow">ГранВелСтрой · Реестр</p>
   <h1>Контакты и перезвоны</h1>
   <p class="gvs-test">Тестовый режим. Не вводи реальные ФИО и телефоны.</p>
-
-<button id="check">Проверить вход</button>
-
-<p id="result" role="status"></p>
 </header>
 <div role="tablist" aria-label="Разделы">
   <button type="button" role="tab" id="create-tab" aria-selected="true" aria-controls="create-panel">Новый контакт</button>
@@ -121,56 +117,13 @@
 const tg = window.Telegram?.WebApp;
 const isDemoContact = (name, phone) => /^Тестовый контакт(?: [\p{L}\p{N} _-]{1,48})?$/u.test(name ?? '') && /^\+120255501[0-9]{2}$/.test(phone ?? '');
 
-const button = document.querySelector('#check');
-
-const result = document.querySelector('#result');
-
 tg?.ready();
 
-button.onclick = async () => {
-
-  const initData = tg?.initData;
-
-  if (!initData) {
-
-    result.textContent = 'Открой эту страницу кнопкой внутри бота.';
-
-    return;
-
-  }
-
-  button.disabled = true;
-
-  result.textContent = 'Проверяем…';
-
-  try {
-
-    const res = await fetch('https://scapvbifotpvbwyavwya.supabase.co/functions/v1/gvs-auth', {
-
-      method: 'POST',
-
-      headers: { 'Content-Type': 'application/json' },
-
-      body: JSON.stringify({ initData })
-
-    });
-
-    const data = await res.json().catch(() => null);
-
-    result.textContent = res.ok && data?.ok
-      ? 'Вход подтверждён.'
-      : 'Вход не подтверждён. Код: ' + res.status;
-  } catch {
-
-    result.textContent = 'Не удалось связаться с сервером.';
-
-  } finally {
-
-    button.disabled = false;
-
-  }
-
-};
+function accessError(code) {
+  if (code === 401) return 'Открой мини-приложение заново из Telegram-бота.';
+  if (code === 403) return 'У этого аккаунта Telegram нет доступа.';
+  return '';
+}
 const cardInput = (p,key) => document.getElementById(p+'-'+key);
 function fillCard(p,c={}) {
   const field = k => cardInput(p,k);
@@ -208,10 +161,11 @@ function profileFields(prefix) {
 const invalidProfile = 'Выбери тип, укажи 1–9999 человек. Проверь дату, специальность и ставку (от 0,01 до 9 999 999,99 BYN).';
 const saveButton = document.querySelector('#save-contact');
 
-document.querySelector('#create-panel').addEventListener('input',()=>{saveResult.textContent='Изменения не сохранены.'});
+document.querySelector('#create-panel').addEventListener('input',()=>{if(tg?.initData) saveResult.textContent='Изменения не сохранены.'});
 const saveResult = document.querySelector('#save-result');
 
 saveButton.disabled = !tg?.initData;
+if (saveButton.disabled) saveResult.textContent = 'Открой страницу из Telegram-бота.';
 
 saveButton.onclick = async () => {
 
@@ -256,7 +210,7 @@ saveButton.onclick = async () => {
 
       : response.status === 409 ? 'Такой номер уже есть. Дубль не создан.'
 
-      : 'Контакт не сохранён. Код: ' + response.status;
+      : accessError(response.status) || 'Контакт не сохранён. Код: ' + response.status;
 
     if (response.status === 201) {
       fillCard('new');
@@ -675,7 +629,7 @@ function buildCallDraft(raw, now=new Date()) {
       });
       const data = await response.json();
       if (!response.ok || !data.ok || !data.card_saved) {
-        msg.textContent = 'Сохранение не подтверждено. Код ' + response.status;
+        msg.textContent = accessError(response.status) || 'Сохранение не подтверждено. Код ' + response.status;
         return;
       }
       Object.assign(contact,fields.card,{trade:fields.trade,available_from:fields.available_from});
@@ -715,9 +669,7 @@ function buildCallDraft(raw, now=new Date()) {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.ok) {
-        callStatus.textContent = res.status === 401
-          ? 'Закрой мини-приложение и открой его снова из бота.'
-          : 'Не удалось сохранить. Код: ' + res.status;
+        callStatus.textContent = accessError(res.status) || 'Не удалось сохранить. Код: ' + res.status;
         return;
       }
       contact.last_call_note = callNote;
@@ -887,7 +839,7 @@ function buildCallDraft(raw, now=new Date()) {
 
       if (!res.ok || !Array.isArray(data?.contacts)) {
 
-        status.textContent = 'Не удалось загрузить контакты. Код: ' + res.status;
+        status.textContent = accessError(res.status) || 'Не удалось загрузить контакты. Нажми «Обновить», чтобы повторить.';
 
         return;
 
