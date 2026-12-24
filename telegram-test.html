@@ -12,9 +12,8 @@
   body{margin:0;color:var(--ink);font:16px/1.5 system-ui,-apple-system,sans-serif}
   .gvs-shell{width:min(100%,600px);margin:auto;padding:20px 16px 36px;display:grid;gap:14px;min-width:0}
   .gvs-header,.gvs-panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;min-width:0}
-  .gvs-header{border-top:5px solid var(--blue);background:#fff}
-  .gvs-eyebrow{margin:0 0 4px;color:var(--blue-dark);font-size:13px;font-weight:750;letter-spacing:.035em}
-  .gvs-test{margin:6px 0 0;color:var(--muted);font-size:14px}
+  .gvs-header{border-top:5px solid var(--blue);padding:10px 14px}
+  .gvs-eyebrow{margin:0;color:var(--blue-dark);font-size:13px;font-weight:750;letter-spacing:.035em}
   h1,h2,h3{line-height:1.2;overflow-wrap:anywhere}
   h1{font-size:clamp(25px,6vw,34px);margin:0}
   h2{font-size:22px;margin:0 0 14px}
@@ -44,7 +43,7 @@
   #call-draft > p:first-of-type{margin-top:0;font-size:14px;color:var(--muted)}
   #call-draft button,#call-card > button{margin:4px 4px 0 0}
   [hidden]{display:none!important}
-  @media(max-width:370px){.gvs-shell{padding-right:10px;padding-left:10px}.gvs-header,.gvs-panel{padding:14px}#call-draft button,#call-card > button{width:100%;margin-right:0}}
+  @media(max-width:370px){.gvs-shell{padding-right:10px;padding-left:10px}.gvs-panel{padding:14px}#call-draft button,#call-card > button{width:100%;margin-right:0}}
   select{width:100%;min-width:0;min-height:44px;font:inherit;font-weight:450;background:white;color:var(--ink);border:1px solid #aebacc;border-radius:9px;padding:8px;margin-top:5px}
   fieldset{border:1px solid var(--line);min-inline-size:0;margin:12px 0;border-radius:12px;padding:12px}
   legend{font-weight:720;color:var(--blue-dark)}
@@ -79,9 +78,7 @@
 
 <main class="gvs-shell">
 <header class="gvs-header">
-  <p class="gvs-eyebrow">ГранВелСтрой · Реестр</p>
-  <h1>Контакты и перезвоны</h1>
-  <p class="gvs-test">Тестовый режим. Не вводи реальные ФИО и телефоны.</p>
+  <h1 class="gvs-eyebrow">ГранВелСтрой · Реестр</h1>
 </header>
 <div role="tablist" aria-label="Разделы">
   <button type="button" role="tab" id="create-tab" aria-selected="true" aria-controls="create-panel">Новый контакт</button>
