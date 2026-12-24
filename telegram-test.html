@@ -57,6 +57,10 @@
   #contacts-list button.ready{border-left:4px solid #087768;background:#edfaf6;color:#075446}
   #reset-search{background:white;color:var(--blue-dark);border-color:var(--line);width:100%}
   @media(max-width:360px){.pair{grid-template-columns:1fr}}
+  #draft-result:not(:empty),#draft-progress:not(:empty){background:#eef4fc;padding:12px;border-radius:10px;color:#173961;line-height:1.6;margin:12px 0}
+  #draft-progress:not(:empty){background:#fff4db;color:#633e0d}
+  #apply-time{width:21px;min-height:21px;margin:0;vertical-align:middle}
+  #time-choice{display:block;font-size:15px;padding:8px 0}
 </style>
 <title>Контакты · ГранВелСтрой</title>
 
@@ -299,15 +303,17 @@ saveButton.onclick = async () => {
     <p role="status" id="updated"></p>
     </fieldset>
     <fieldset id="call-draft" hidden>
-      <legend>Черновик из заметки (тест)</legend>
-      <p>Пока работает без ИИ, прямо на этой странице. Используй вымышленные данные.</p>
-      <label>Заметка после звонка<br><textarea id="draft-input" rows="3" maxlength="2000" placeholder="Занят до пятницы. Перезвонить завтра в 10:00"></textarea></label>
-      <p><button id="draft-prepare" type="button">Подготовить черновик</button>
-      <button id="draft-use" type="button" hidden>Подставить в карточку</button></p>
-      <p id="draft-result" role="status" style="white-space:pre-line"></p>
+      <legend>После звонка</legend>
+      <p>Разбор на устройстве. Используй вымышленные данные. Изменения сохраняются двумя отдельными кнопками.</p>
+      <label>Заметка после звонка<br><textarea id="draft-input" rows="6" spellcheck="false" autocomplete="off" maxlength="2000" placeholder="Занят до пятницы. Перезвонить завтра в 10:00"></textarea></label>
+      <p><button id="draft-prepare" type="button">Подготовить черновик</button></p>
+      <div id="draft-result" role="status" style="white-space:pre-line"></div>
+      <label id="time-choice" hidden><input type="checkbox" id="apply-time"> Перенести предложенное время звонка в форму</label>
+      <button id="draft-use" type="button" hidden>Заполнить без сохранения</button>
+      <div id="draft-progress" role="status" style="white-space:pre-line"></div>
     </fieldset>
     
-    <p><label>Итог звонка<br><textarea id="call-note" rows="4" maxlength="2000"></textarea></label></p>
+    <p><label>Итог звонка<br><textarea id="call-note" spellcheck="false" rows="4" maxlength="2000"></textarea></label></p>
     <p><label>Когда перезвонить (время Минска)<br><input id="call-at" type="datetime-local"></label></p>
     <button id="call-save" type="submit">Сохранить звонок</button>
     <button id="call-close" type="button">Закрыть</button>
@@ -345,7 +351,7 @@ saveButton.onclick = async () => {
   const draftResult = byId('draft-result');
   let suggestion = null;
 
-  function buildCallDraft(raw, now = new Date()) {
+  function legacyCall(raw, now = new Date()) {
     const text = raw.trim();
     const markers = [...text.matchAll(/(?:^|[\s.!?;,])(перезвонить|позвонить|набрать)(?=\s)/gi)];
     if (!markers.length) return { note: text, at: '', uncertain: false };
@@ -394,36 +400,194 @@ saveButton.onclick = async () => {
     return { note: prefix.replace(/[,;]+$/, ''), at, uncertain: false };
   }
 
-  function clearDraft() {
-    suggestion = null;
-    draftUse.hidden = true;
-    draftResult.textContent = '';
-  }
-  draftInput.addEventListener('input', clearDraft);
-  draftPrepare.onclick = () => {
-    if (saving || !isDemoContact(active?.full_name, active?.phone)) return;
-    clearDraft();
-    if (!draftInput.value.trim()) {
-      draftResult.textContent = 'Сначала введи заметку.';
-      return;
+function minsk(now) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+    timeZone:'Europe/Minsk',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+  }).formatToParts(now).map(p=>[p.type,p.value]));
+  return parts.year+'-'+parts.month+'-'+parts.day+'T'+parts.hour+':'+parts.minute;
+}
+function draftDay(value, now) {
+  const today=minsk(now).slice(0,10), start=Date.parse(today);
+  const iso=ms=>new Date(ms).toISOString().slice(0,10);
+  const relative=['сегодня','завтра','послезавтра'].indexOf(value);
+  if(relative>=0) return iso(start+relative*86400000);
+  const months='января февраля марта апреля мая июня июля августа сентября октября ноября декабря'.split(' ');
+  const words=/^(\d{1,2}) ([а-я]+)(?: (20\d{2})(?: года)?)?$/.exec(value);
+  const fixed=/^(\d{1,2})\.(\d{1,2})(?:\.(20\d{2}))?$/.exec(value);
+  const hit=words||fixed;
+  if(!hit) return '';
+  const month=words?months.indexOf(hit[2])+1:Number(hit[2]), day=Number(hit[1]);
+  let year=Number(hit[3]||today.slice(0,4));
+  if(!hit[3] && month<Number(today.slice(5,7))) year++;
+  const ms=Date.UTC(year,month-1,day);
+  if(year>2099 || ms<start || (!hit[3] && ms-start>90*86400000) ||
+      new Date(ms).getUTCMonth()!==month-1 || day<1 || month<1 || month>12) return '';
+  return iso(ms);
+}
+function buildCallDraft(raw, now=new Date()) {
+  const text=raw.trim();
+  const out={note:text,at:'',fields:{},warnings:[]};
+  const warn=t=>{if(!out.warnings.includes(t)) out.warnings.push(t)};
+  const uncertain=/(?:^|[^а-яё])(?:не|нет|либо|или|около|примерно|возможно|наверное|кажется|может|если|пока|вроде|отмена|ориентировочно|нельзя|без|уточнить|нужно|нужны|ищу|ищем|от|до)(?![а-яё])|\?/iu;
+  const norm=s=>s.toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim();
+  const timeMarks=[...text.matchAll(/(?:^|[\s.!?;,])(перезвонить|позвонить|набрать)(?=\s|$)/gi)];
+  let info=text;
+  if(timeMarks.length){
+    const mark=timeMarks[0], start=mark.index+mark[0].length;
+    const prefix=text.slice(0,start-mark[1].length).trim().replace(/[,;]+$/,'');
+    const call=norm(text.slice(start)).replace(/[.!]$/,'');
+    info=prefix;
+    const hit=/^(.+?) (?:в )?(\d{1,2}):(\d{2})$/.exec(call);
+    if(timeMarks.length===1 && hit && !uncertain.test(call) &&
+        !uncertain.test(prefix.split(/[.;!\n]/).pop()) && !/(?:не|нельзя|передумал|отменить|не надо|не нужно)[ ,:—-]*$/i.test(prefix) && +hit[2]<24 && +hit[3]<60){
+      const day=draftDay(hit[1],now);
+      const at=day+'T'+hit[2].padStart(2,'0')+':'+hit[3];
+      if(day && at>minsk(now)) out.at=at;
+      else if(/^(?:через (?:день|(?:\d{1,2}|один|два|три|четыре|пять|шесть|семь) (?:день|дня|дней))|(?:во? )?(?:понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье))$/.test(hit[1])){
+        out.at=legacyCall('Перезвонить '+call,now).at;
+      }
     }
-    suggestion = buildCallDraft(draftInput.value);
-    const display = suggestion.at ? suggestion.at.slice(0, 10).split('-').reverse().join('.') + ' в ' + suggestion.at.slice(11) + ' (Минск)' : '';
-    draftResult.textContent = 'Итог: ' + (suggestion.note || 'без изменений') + '\n' +
-      (display ? 'Перезвонить: ' + display : suggestion.uncertain ? 'Время не распознано. Укажи его вручную; имеющаяся дата не изменится.' : 'Дата без изменений.');
-    draftUse.hidden = false;
+    if(out.at) out.note=prefix;
+    else warn('Звонок неясен. Укажи будущую дату и точное время ЧЧ:ММ вручную.');
+  }
+  const jobs=[
+    [/^штукатур(?:ы|ов|а)?$/,'Штукатур'],[/^сварщик(?:и|ов|а)?$/,'Сварщик'],
+    [/^маляр(?:ы|ов|а)?$/,'Маляр'],[/^плиточник(?:и|ов|а)?$/,'Плиточник'],
+    [/^каменщик(?:и|ов|а)?$/,'Каменщик'],[/^электрик(?:и|ов|а)?$/,'Электрик'],
+    [/^плотник(?:и|ов|а)?$/,'Плотник'],[/^монтажник(?:и|ов|а)?$/,'Монтажник'],
+    [/^сантехник(?:и|ов|а)?$/,'Сантехник'],[/^бетонщик(?:и|ов|а)?$/,'Бетонщик']
+  ];
+  const job=s=>jobs.find(([re])=>re.test(s))?.[1];
+  const pieces=info.replace(/(руб|р)\.\s+(?=за\s)/gi,'$1 ').split(/(?:[;\n!]|,(?!\d)|\.(?!\d))+/).map(norm).filter(Boolean);
+  const candidates={};
+  function offer(key,v){(candidates[key]??=[]).push(v)}
+  let blocked=false;
+  for(const part of pieces){
+    if(uncertain.test(part)){blocked=true;continue}
+    let m=/^бригада(?: из)? ([1-9]\d{0,3}) (.+)$/.exec(part);
+    if(m && (job(m[2])||/^(?:человек|человека|чел|рабочих)$/.test(m[2]))){
+      offer('team',{kind:'crew',count:m[1]});
+      if(job(m[2])) offer('job',{trade:job(m[2])});
+      continue;
+    }
+    m=/^рабочий(?:[ :—-]+(.+))?$/.exec(part);
+    if(m && (!m[1]||job(m[1]))){
+      offer('team',{kind:'worker',count:'1'});
+      if(m[1]) offer('job',{trade:job(m[1])});
+      continue;
+    }
+    if(job(part)){offer('job',{trade:job(part)});continue}
+    m=/^(?:ставка )?([1-9]\d{0,6}|0)(?:[.,](\d{1,2}))? *(?:рублей|рубля|рубль|руб|р|byn|белорусских рублей) *(?:за |\/ *)(час|смену|м²|м2|кв м)$/.exec(part);
+    if(m && Number(m[1]+'.'+(m[2]||'0'))>0){
+      offer('price',{unit:m[3]==='час'?'hour':m[3]==='смену'?'shift':'m2',rate:m[1]+(m[2]?'.'+m[2]:'')});continue;
+    }
+    if(/^(?:(?:ставка|цена|оплата) )?договорная$/.test(part)){offer('price',{unit:'deal',rate:''});continue}
+    m=/^(свободен|свободна|свободны|освободится|освободятся)(?: (?:с )?(.+))?$/.exec(part);
+    if(m && m[2]){
+      const date=draftDay(m[2],now);
+      if(date) offer('availability',{state:'free',date});
+      else {blocked=true;warn('Проверь дату освобождения и год.')}
+      continue;
+    }
+    if(/^(занят|занята|заняты)$/.test(part)){offer('availability',{state:'busy'});continue}
+    if(/^(свободен|свободна|свободны)$/.test(part)){warn('Нет даты начала. Подтверди доступность вручную.');continue}
+    blocked=true;
+  }
+  if(blocked||Object.values(candidates).some(a=>a.length!==1)){
+    warn('Есть неясные или повторные данные. Карточка без изменений. Исправь заметку или заполни поля вручную.');
+  }else for(const a of Object.values(candidates)) Object.assign(out.fields,a[0]);
+  return out;
+}
+
+  const applyTime=byId('apply-time'), timeLabel=byId('time-choice');
+  const report=byId('draft-progress');
+  const pending={};
+  function progress(key,value) {
+    if(!pending[key]) return;
+    pending[key]=value;
+    report.textContent=Object.entries(pending).map(([k,v])=>(k==='profile'?'Карточка — ':'Звонок — ')+v).join('\n');
+  }
+  function clearDraft(){
+    suggestion=null;
+    draftUse.hidden=timeLabel.hidden=true;
+    applyTime.checked=false;
+    draftResult.textContent='';
+  }
+  function displayDay(s){return s.slice(0,10).split('-').reverse().join('.')}
+  function displayTime(s){return displayDay(s)+' в '+s.slice(11,16)}
+  const labels={kind:'Тип',count:'Человек',trade:'Специальность',state:'Статус',date:'Доступность',unit:'Единица',rate:'Сумма, BYN'};
+  const pretty=(key,v)=>{
+    if(!v) return 'не указано';
+    if(key==='date') return displayDay(v);
+    if(key==='rate') return v.replace('.',',');
+    const el=cardInput('edit',key);
+    return el.options?Array.from(el.options).find(o=>o.value===v)?.textContent||v:v;
   };
-  draftUse.onclick = () => {
-    if (!suggestion || saving || !isDemoContact(active?.full_name, active?.phone)) return;
-    if (suggestion.note) note.value = suggestion.note;
-    if (suggestion.at) date.value = suggestion.at;
+  const snapshot=()=>JSON.stringify([active?.id,note.value,date.value,...Object.keys(labels).map(k=>cardInput('edit',k).value)]);
+  draftInput.addEventListener('input',clearDraft);
+  draftPrepare.onclick=()=>{
+    if(saving||!isDemoContact(active?.full_name,active?.phone))return;
     clearDraft();
-    callStatus.textContent = 'Поля заполнены, но не сохранены. Проверь и нажми «Сохранить».';
+    if(!draftInput.value.trim()){draftResult.textContent='Сначала введи заметку.';return}
+    suggestion=buildCallDraft(draftInput.value);
+    suggestion.snapshot=snapshot();
+    const {fields,at,warnings}=suggestion;
+    const lines=['Предпросмотр · ничего не сохранено'];
+    for(const [k,v] of Object.entries(fields)){
+      lines.push(labels[k]+' · '+pretty(k,cardInput('edit',k).value)+' → '+pretty(k,v));
+    }
+    if(Object.keys(fields).length && !fields.kind && !cardInput('edit','kind').value)
+      lines.push('Для старой карточки укажи тип и численность вручную.');
+    if(fields.rate) lines.push('Ставка за весь состав, в BYN.');
+    if(fields.state==='free') lines.push('Подтверди, что готовность с этой даты согласована.');
+    if(at) lines.push('Предложенный звонок · '+displayTime(at)+' (Минск)');
+    if(at||fields.date) lines.push('Без года берём ближайшую дату в пределах 90 дней. Проверь год.');
+    if(date.value) lines.push('Текущий звонок · '+displayTime(date.value)+'. Без выбора останется прежним.');
+    if(suggestion.note) lines.push('Добавить к итогу · '+suggestion.note);
+    lines.push(...warnings);
+    draftResult.textContent=lines.join('\n');
+    timeLabel.hidden=!at;
+    draftUse.hidden=false;
+  };
+  draftUse.onclick=()=>{
+    if(!suggestion||saving||!isDemoContact(active?.full_name,active?.phone))return;
+    const {fields,at,snapshot:old}=suggestion;
+    if(snapshot()!==old){clearDraft();draftResult.textContent='Поля изменились. Подготовь черновик ещё раз.';return}
+    const useTime=applyTime.checked&&at;
+    if(fields.date && fields.date<minsk(new Date()).slice(0,10)){
+      clearDraft();draftResult.textContent='Дата прошла. Проверь заметку.';return;
+    }
+    if(useTime&&at<=minsk(new Date())){clearDraft();draftResult.textContent='Время прошло. Укажи новое.';return}
+    const append=suggestion.note;
+    const combined=[note.value,append].filter(Boolean).join('\n');
+    if(combined.length>2000){draftResult.textContent='Итог длиннее 2000 знаков. Сократи заметку. Ничего не изменено.';return}
+    const profile=Object.keys(fields).length>0;
+    if(!profile&&!append&&!useTime){draftResult.textContent='Отметь предложенный звонок или укажи время вручную.';return}
+    for(const [key,value] of Object.entries(fields)){
+      const el=cardInput('edit',key);
+      el.value=value;
+      if(key==='kind'||key==='unit') el.onchange();
+    }
+    if(append) note.value=combined;
+    if(useTime) date.value=at;
+    clearDraft();
+    draftInput.value='';
+    if(profile){
+      byId('updated').textContent='';
+      pending.profile='проверь поля выше и нажми «Сохранить карточку».';
+      progress('profile',pending.profile);
+    }
+    if(append||useTime){
+      callStatus.textContent='';
+      pending.call='проверь итог и время ниже, затем нажми «Сохранить звонок».';
+      progress('call',pending.call);
+    }
   };
 
   function openContact(contact) {
     if (saving) return;
     active = contact;
+    delete pending.call; delete pending.profile; report.textContent='';
     const editable = isDemoContact(contact.full_name, contact.phone);
     byId('call-name').textContent = contact.full_name;
     byId('call-phone').textContent = contact.phone;
@@ -449,6 +613,8 @@ saveButton.onclick = async () => {
     active = null;
   };
 
+  byId('profile').oninput=()=>progress('profile','есть несохранённые изменения.');
+  note.oninput=date.oninput=()=>progress('call','есть несохранённые изменения.');
   byId('profile').onkeydown = event => {
     if (event.key==='Enter' && event.target.tagName==='INPUT') event.preventDefault();
   };
@@ -459,6 +625,7 @@ saveButton.onclick = async () => {
     if (!fields) { msg.textContent = invalidProfile; return; }
     const contact = active;
     saving = save.disabled = load.disabled = close.disabled = byId('profile').disabled = true;
+    progress('profile','сохранение…');
     msg.textContent = 'Сохраняем…';
     try {
       const response = await fetch('https://scapvbifotpvbwyavwya.supabase.co/functions/v1/gvs-auth', {
@@ -475,7 +642,9 @@ saveButton.onclick = async () => {
       renderContacts();
       msg.textContent = 'Данные исполнителя сохранены.';
     } catch { msg.textContent = 'Нет подтверждения. Проверь список.'; }
-    finally { saving = save.disabled = load.disabled = close.disabled = byId('profile').disabled = false; }
+    finally {
+      progress('profile',msg.textContent==='Данные исполнителя сохранены.'?'сохранена.':'нет подтверждения. Проверь список перед повтором.');
+      saving = save.disabled = load.disabled = close.disabled = byId('profile').disabled = false; }
   };
 
   card.onsubmit = async event => {
@@ -488,9 +657,13 @@ saveButton.onclick = async () => {
     const contact = active;
     const callNote = note.value.trim();
     if(!date.reportValidity()) return;
+    if(date.value && date.value!==active.callback_at && date.value<=minsk(new Date())){
+      callStatus.textContent='Укажи время в будущем по Минску.';return;
+    }
     const callbackAt = date.value || null;
     saving = true;
     save.disabled = close.disabled = load.disabled = note.disabled = date.disabled = true;
+    progress('call','сохранение…');
     callStatus.textContent = 'Сохраняем…';
     try {
       const res = await fetch('https://scapvbifotpvbwyavwya.supabase.co/functions/v1/gvs-auth', {
@@ -511,6 +684,7 @@ saveButton.onclick = async () => {
     } catch {
       callStatus.textContent = 'Не удалось получить ответ от сервера.';
     } finally {
+      progress('call',callStatus.textContent==='Сохранено.'?'сохранён.':'нет подтверждения. Проверь карточку перед повтором.');
       saving = false;
       save.disabled = close.disabled = load.disabled = note.disabled = date.disabled = false;
     }
