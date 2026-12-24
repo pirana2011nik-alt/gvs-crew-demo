@@ -61,6 +61,17 @@
   #draft-progress:not(:empty){background:#fff4db;color:#633e0d}
   #apply-time{width:21px;min-height:21px;margin:0;vertical-align:middle}
   #time-choice{display:block;font-size:15px;padding:8px 0}
+  [role=tablist]{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:#dfe8f5;border-radius:14px;position:sticky;top:0;z-index:3}
+  [role=tab]{padding:9px 3px;font-size:clamp(14px,4vw,16px)}
+  [role=tab][aria-selected=false]:not(:hover){background:transparent;color:var(--blue-dark)}
+  [role=tab][aria-selected=true]{box-shadow:0 2px 5px #18386533}
+  html{scroll-padding-top:62px}
+  #load-contacts{width:auto;background:#eef4fc;color:var(--blue-dark);font-size:14px}
+  .list-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+  .list-heading h2{margin:0}
+  #crew{margin:0;border:none;padding:0}
+  summary{cursor:pointer;color:var(--blue-dark);padding:10px 0;font-weight:680}
+  #stale{color:#744307}
 </style>
 <title>Контакты · ГранВелСтрой</title>
 
@@ -76,9 +87,14 @@
 
 <p id="result" role="status"></p>
 </header>
-<section class="gvs-panel" aria-labelledby="new-contact-title">
+<div role="tablist" aria-label="Разделы">
+  <button type="button" role="tab" id="create-tab" aria-selected="true" aria-controls="create-panel">Новый контакт</button>
+  <button type="button" role="tab" id="list-tab" aria-selected="false" aria-controls="list-panel" tabindex="-1">Контакты</button>
+</div>
+<section class="gvs-panel" role="tabpanel" id="create-panel" aria-labelledby="create-tab">
 
-  <h2 id="new-contact-title">Новый контакт</h2>
+  <h2 id="new-contact-title">Данные контакта</h2>
+  <small>Можно переключать вкладки. До сохранения ввод останется только на этой странице и пропадёт при её закрытии или перезагрузке.</small>
 
   <p><label>ФИО<br><input id="contact-name" type="text"></label></p>
 
@@ -192,6 +208,7 @@ function profileFields(prefix) {
 const invalidProfile = 'Выбери тип, укажи 1–9999 человек. Проверь дату, специальность и ставку (от 0,01 до 9 999 999,99 BYN).';
 const saveButton = document.querySelector('#save-contact');
 
+document.querySelector('#create-panel').addEventListener('input',()=>{saveResult.textContent='Изменения не сохранены.'});
 const saveResult = document.querySelector('#save-result');
 
 saveButton.disabled = !tg?.initData;
@@ -214,6 +231,7 @@ saveButton.onclick = async () => {
   const fields = profileFields('new');
   if (!fields) { saveResult.textContent = invalidProfile; return; }
   saveButton.disabled = true;
+  document.querySelector('#create-panel').inert=true;
 
   saveResult.textContent = 'Сохраняем…';
 
@@ -229,6 +247,7 @@ saveButton.onclick = async () => {
 
     });
 
+    if (response.status === 201) document.querySelector('#stale').hidden=false;
     if (response.status === 201 && !(await response.json()).card_saved) {
       saveResult.textContent = 'Контакт создан. Сохранение новых полей не подтверждено. Проверь карточку.';
       return;
@@ -254,15 +273,18 @@ saveButton.onclick = async () => {
   } finally {
 
     saveButton.disabled = false;
+    document.querySelector('#create-panel').inert=false;
 
   }
 
 };
 </script>
-<section class="gvs-panel" aria-labelledby="contacts-title">
+<section class="gvs-panel" role="tabpanel" id="list-panel" aria-labelledby="contacts-title" hidden>
+  <div class="list-heading">
   <h2 id="contacts-title">Контакты</h2>
 
-  <button id="load-contacts" type="button">Показать контакты</button>
+  <button id="load-contacts" type="button">Обновить</button></div>
+  <small id="stale" hidden>Добавлен контакт. Обнови список после сохранения открытой карточки.</small>
 
   <p><label>Поиск по ФИО или телефону<br>
 
@@ -270,6 +292,13 @@ saveButton.onclick = async () => {
 
   </label></p>
 
+  <p><label>Сортировка<select id="order">
+    <option value="name">Имя · А → Я</option>
+    <option value="date">Дата доступности ↑</option>
+    <option value="size">Сначала больше людей</option>
+    <option value="small">Сначала меньше людей</option>
+  </select></label></p>
+  <details><summary id="filter-label">Фильтры</summary>
   <fieldset id="crew" hidden>
     <legend>Подбор исполнителей</legend>
     <label>Специальность<br><select id="trade" style="font-size:16px;max-width:100%"></select></label>
@@ -278,8 +307,8 @@ saveButton.onclick = async () => {
     <label>Минимум человек<input id="minimum" type="number" min="1" max="9999" step="1" placeholder="Любое число" inputmode="numeric"></label>
     <p><label>Начало работ<br><input type="date" id="needed"></label></p>
     <small>На дату показаны только свободные с подтверждённой датой не позже выбранной. Для остальных очистите дату.</small>
-    <button type="button" id="reset-search">Сбросить поиск</button>
-  </fieldset>
+  </fieldset></details>
+  <button type="button" id="reset-search" hidden>Сбросить поиск и фильтры</button>
   <p id="list-status" role="status"></p>
 
   <ul id="contacts-list"></ul>
@@ -574,18 +603,27 @@ function buildCallDraft(raw, now=new Date()) {
     draftInput.value='';
     if(profile){
       byId('updated').textContent='';
+      dirtyProfile=true;
       pending.profile='проверь поля выше и нажми «Сохранить карточку».';
       progress('profile',pending.profile);
     }
     if(append||useTime){
       callStatus.textContent='';
+      dirtyCall=true;
       pending.call='проверь итог и время ниже, затем нажми «Сохранить звонок».';
       progress('call',pending.call);
     }
   };
 
+  function allowClose(){
+    return !active || !(draftInput.value.trim() || dirtyProfile || dirtyCall) ||
+      confirm('Закрыть карточку? Текст черновика и несохранённые изменения пропадут.');
+  }
+  let dirtyProfile=false,dirtyCall=false;
   function openContact(contact) {
-    if (saving) return;
+    if(active===contact){card.scrollIntoView();return;}
+    if(saving || !allowClose()) return;
+    dirtyProfile=dirtyCall=false;
     active = contact;
     delete pending.call; delete pending.profile; report.textContent='';
     const editable = isDemoContact(contact.full_name, contact.phone);
@@ -609,12 +647,15 @@ function buildCallDraft(raw, now=new Date()) {
   }
 
   close.onclick = () => {
+    if(saving || !allowClose()) return false;
     card.hidden = true;
     active = null;
   };
 
-  byId('profile').oninput=()=>progress('profile','есть несохранённые изменения.');
-  note.oninput=date.oninput=()=>progress('call','есть несохранённые изменения.');
+  byId('profile').oninput=()=>{dirtyProfile=true;byId('updated').textContent='Изменения не сохранены.';progress('profile','есть несохранённые изменения.');
+  };
+  note.oninput=date.oninput=()=>{dirtyCall=true;callStatus.textContent='Изменения не сохранены.';progress('call','есть несохранённые изменения.');
+  };
   byId('profile').onkeydown = event => {
     if (event.key==='Enter' && event.target.tagName==='INPUT') event.preventDefault();
   };
@@ -640,6 +681,7 @@ function buildCallDraft(raw, now=new Date()) {
       Object.assign(contact,fields.card,{trade:fields.trade,available_from:fields.available_from});
       refreshTrades();
       renderContacts();
+      dirtyProfile=false;
       msg.textContent = 'Данные исполнителя сохранены.';
     } catch { msg.textContent = 'Нет подтверждения. Проверь список.'; }
     finally {
@@ -684,6 +726,7 @@ function buildCallDraft(raw, now=new Date()) {
     } catch {
       callStatus.textContent = 'Не удалось получить ответ от сервера.';
     } finally {
+      if(callStatus.textContent==='Сохранено.') dirtyCall=false;
       progress('call',callStatus.textContent==='Сохранено.'?'сохранён.':'нет подтверждения. Проверь карточку перед повтором.');
       saving = false;
       save.disabled = close.disabled = load.disabled = note.disabled = date.disabled = false;
@@ -722,7 +765,20 @@ function buildCallDraft(raw, now=new Date()) {
       new Date(d).toISOString().slice(0,10) === d && d <= needed.value;
   }
 
+  const order=byId('order'), names=new Intl.Collator('ru',{numeric:true,sensitivity:'base'});
+  order.onchange=renderContacts;
+  function compare(a,b){
+    const key=order.value;
+    const value=c=>key==='date'?c.available_from:key==='name'?c.full_name:Number(c.headcount);
+    const x=value(a),y=value(b);
+    if(Boolean(x)!==Boolean(y)) return x?-1:1;
+    const diff=!x?0:key==='date'?x.localeCompare(y):key==='name'?0:key==='size'?y-x:x-y;
+    return diff || names.compare(a.full_name||'',b.full_name||'');
+  }
   function renderContacts() {
+    const n=[trade,kindFilter,stateFilter,minimum,needed].filter(el=>el.value).length;
+    byId('filter-label').textContent=n?'Фильтры · '+n:'Фильтры';
+    byId('reset-search').hidden=!n&&!search.value;
 
     if (!loaded) return;
 
@@ -738,6 +794,7 @@ function buildCallDraft(raw, now=new Date()) {
 
     list.replaceChildren();
 
+    matches.sort(compare);
     for (const c of matches) {
 
       const item = document.createElement('li');
@@ -768,6 +825,28 @@ function buildCallDraft(raw, now=new Date()) {
   }
 
   search.addEventListener('input', renderContacts);
+  const tabs=[byId('create-tab'),byId('list-tab')];
+  const positions=[0,0];
+  function switchTab(index){
+    if(tabs[index].getAttribute('aria-selected')==='true') return;
+    positions[1-index]=window.scrollY;
+    tabs.forEach((tab,i)=>{
+      tab.setAttribute('aria-selected',String(i===index));
+      tab.tabIndex=i===index?0:-1;
+      byId(tab.getAttribute('aria-controls')).hidden=i!==index;
+    });
+    tabs[index].focus({preventScroll:true});
+    window.scrollTo(0,positions[index]);
+    if(index && !active && (!loaded || !byId('stale').hidden)) load.click();
+  }
+  tabs.forEach((tab,i)=>{
+    tab.onclick=()=>switchTab(i);
+    tab.onkeydown=e=>{
+      if(!['ArrowRight','ArrowLeft','Home','End'].includes(e.key)) return;
+      e.preventDefault();
+      switchTab(e.key==='Home'?0:e.key==='End'?1:1-i);
+    };
+  });
 
   load.onclick = async () => {
 
@@ -779,8 +858,10 @@ function buildCallDraft(raw, now=new Date()) {
 
     }
 
+    if(close.onclick()===false) return;
     load.disabled = true;
-    close.onclick();
+    const stale=byId('stale'),wasStale=!stale.hidden;
+    stale.hidden=true;
 
     loaded = false;
 
@@ -814,7 +895,7 @@ function buildCallDraft(raw, now=new Date()) {
 
       contacts = data.contacts;
       refreshTrades();
-      byId('reset-search').click();
+      load.textContent='Обновить';
       byId('crew').hidden = false;
 
       loaded = true;
@@ -827,6 +908,7 @@ function buildCallDraft(raw, now=new Date()) {
 
     } finally {
 
+      if(!loaded && wasStale) stale.hidden=false;
       load.disabled = false;
 
     }
