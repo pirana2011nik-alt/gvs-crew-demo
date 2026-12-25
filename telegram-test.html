@@ -99,7 +99,6 @@
 <section class="gvs-panel" role="tabpanel" id="create-panel" aria-labelledby="create-tab">
 
   <h2 id="new-contact-title">Данные контакта</h2>
-  <small>Тестовый режим · только вымышленные контакты</small>
 
   <p><label>ФИО<br><input id="contact-name" type="text"></label></p>
 
@@ -190,7 +189,7 @@ saveButton.onclick = async () => {
 
   if (!isDemoContact(fullName, phone)) {
 
-    saveResult.textContent = 'Используй тестовое имя и номер от +12025550100 до +12025550199.';
+    saveResult.textContent = 'Сейчас допустимы только вымышленные контакты.';
 
     return;
 
