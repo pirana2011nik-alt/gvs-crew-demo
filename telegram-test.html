@@ -19,6 +19,7 @@
   h2{font-size:22px;margin:0 0 14px}
   h3{margin:0 0 4px;font-size:20px}
   p{margin:12px 0}
+  #create-panel>p{margin:8px 0}
   label{font-weight:620}
   input,textarea,button{font:inherit;min-width:0;max-width:100%;border-radius:9px}
   input,textarea{width:100%;margin-top:5px;padding:10px 12px;border:1px solid #aebacc;color:var(--ink);background:#fff;min-height:44px}
@@ -96,23 +97,20 @@
 <section class="gvs-panel" role="tabpanel" id="create-panel" aria-labelledby="create-tab">
 
   <h2 id="new-contact-title">Данные контакта</h2>
-  <small>Можно переключать вкладки. До сохранения ввод останется только на этой странице и пропадёт при её закрытии или перезагрузке.</small>
+  <small>Тестовый режим · только вымышленные контакты</small>
 
   <p><label>ФИО<br><input id="contact-name" type="text"></label></p>
 
-  <p><label>Телефон<br><input id="contact-phone" type="tel" placeholder="+12025550144"></label></p>
+  <p><label>Телефон<br><input id="contact-phone" type="tel"></label></p>
 
-  <p>Только вымышленные контакты. Пример: «Тестовый контакт 3», +12025550144.</p>
 
   <div class="pair"><label>Тип<select id="new-kind"><option value="">Выберите</option><option value="worker">Рабочий</option><option value="crew">Бригада</option></select></label>
     <label>Человек<input id="new-count" type="number" min="1" max="9999" step="1" inputmode="numeric" disabled></label></div>
     <label>Занятость<select id="new-state"><option value="unknown">Уточнить</option><option value="free">Свободен</option><option value="busy">Занят</option></select></label>
     <p><label>Специальность<br><input id="new-trade" maxlength="60" placeholder="Сварщик"></label></p>
     <p><label>Дата освобождения<br><input type="date" id="new-date" min="2000-01-01" max="2099-12-31"></label></p>
-    <small>«Свободен» означает подтверждённую готовность с указанного дня включительно. Для занятых дата ориентировочная. Статус меняется вручную. Без даты карточка не участвует в подборе на день.</small>
     <div class="pair"><label>Условие<select id="new-unit"><option value="">Без ставки</option><option value="hour">За час</option><option value="shift">За смену</option><option value="m2">За м²</option><option value="deal">Договорная</option></select></label>
     <label>Ставка, BYN<input id="new-rate" type="text" inputmode="decimal" maxlength="10" placeholder="0,00" disabled></label></div>
-    <small>Ставка за работу всего состава. Без пересчёта на человека.</small>
   <button id="save-contact" type="button" disabled>Сохранить контакт</button>
 
   <p id="save-result" role="status"></p>
