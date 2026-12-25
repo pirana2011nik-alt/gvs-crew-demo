@@ -71,6 +71,15 @@
   #crew{margin:0;border:none;padding:0}
   summary{cursor:pointer;color:var(--blue-dark);padding:10px 0;font-weight:680}
   #stale{color:#744307}
+  #dial{display:inline-block;background:#087768;color:white;font-weight:700;padding:10px 14px;border-radius:9px;text-decoration:none}
+  #agenda button{display:block;width:100%;text-align:left;font-size:14px;margin:6px 0;overflow-wrap:anywhere}
+  #late button{background:#fff0df;color:#802f12}
+  #soon button{background:#e9f0fb;color:var(--blue-dark)}
+  #call-phone{user-select:all;-webkit-user-select:all}
+  #events,#latest{white-space:pre-wrap;overflow-wrap:anywhere}
+  #events{max-height:45vh;overflow:auto}
+  #events p{border-top:1px solid var(--line);padding-top:8px}
+  #finish{background:#fff;color:var(--blue-dark);border-color:var(--line)}
 </style>
 <title>Контакты · ГранВелСтрой</title>
 
@@ -237,6 +246,11 @@ saveButton.onclick = async () => {
   <button id="load-contacts" type="button">Обновить</button></div>
   <small id="stale" hidden>Добавлен контакт. Обнови список после сохранения открытой карточки.</small>
 
+  <details id="agenda" hidden><summary id="agenda-title">Перезвоны</summary>
+    <small>Все контакты, без фильтров · Минск. Напоминание не закрывает задачу.</small>
+    <strong>Просроченные и на текущую минуту</strong><div id="late"></div>
+    <strong>Предстоящие</strong><div id="soon"></div>
+  </details>
   <p><label>Поиск по ФИО или телефону<br>
 
     <input id="contact-search" type="search">
@@ -268,6 +282,18 @@ saveButton.onclick = async () => {
     <h3 id="call-name"></h3>
     
     <p id="call-phone"></p>
+    <div id="tools">
+      <a id="dial">Позвонить</a> <button id="copy-number" type="button">Копировать номер</button>
+      <small id="copied" role="status"></small>
+      <small id="plan"></small>
+      <button type="button" id="finish">Завершить перезвон</button>
+      <small id="latest"></small>
+      <details id="history"><summary>История разговоров</summary>
+        <small>Время сохранения по Минску. Только вручную сохранённые итоги.</small>
+        <div id="events" role="status"></div>
+      </details>
+      <button type="button" id="jump">К итогу и переносу</button>
+    </div>
     <fieldset id="profile">
     <legend>Данные исполнителя</legend>
     <div class="pair"><label>Тип<select id="edit-kind"><option value="">Выберите</option><option value="worker">Рабочий</option><option value="crew">Бригада</option></select></label>
@@ -293,8 +319,10 @@ saveButton.onclick = async () => {
       <div id="draft-progress" role="status" style="white-space:pre-line"></div>
     </fieldset>
     
-    <p><label>Итог звонка<br><textarea id="call-note" spellcheck="false" rows="4" maxlength="2000"></textarea></label></p>
+    <p><label>Итог нового разговора<br><textarea id="call-note" spellcheck="false" rows="4" maxlength="2000"></textarea></label></p>
     <p><label>Когда перезвонить (время Минска)<br><input id="call-at" type="datetime-local"></label></p>
+    <small>Оставь итог пустым, чтобы изменить только время. С прежней датой перезвон останется в списке. Для завершения очисти дату.</small>
+    <button type="button" id="move">Сохранить только время</button>
     <button id="call-save" type="submit">Сохранить звонок</button>
     <button id="call-close" type="button">Закрыть</button>
     <p id="call-status" role="status"></p>
@@ -572,7 +600,7 @@ function buildCallDraft(raw, now=new Date()) {
   }
   let dirtyProfile=false,dirtyCall=false;
   function openContact(contact) {
-    if(active===contact){card.scrollIntoView();return;}
+    if(active===contact){card.scrollIntoView({block:'start'});return;}
     if(saving || !allowClose()) return;
     dirtyProfile=dirtyCall=false;
     active = contact;
@@ -580,7 +608,14 @@ function buildCallDraft(raw, now=new Date()) {
     const editable = isDemoContact(contact.full_name, contact.phone);
     byId('call-name').textContent = contact.full_name;
     byId('call-phone').textContent = contact.phone;
-    note.value = contact.last_call_note ?? '';
+    note.value='';
+    attempt=null;epoch++;historyBox.open=false;events.replaceChildren();
+    byId('tools').hidden=!editable;
+    byId('copied').textContent='';
+    byId('dial').removeAttribute('href');
+    if(editable)byId('dial').href='tel:'+contact.phone;
+    byId('jump').onclick=()=>date.scrollIntoView({block:'center'});
+    currentPlan();
     date.value = contact.callback_at ?? '';
     byId('profile').hidden = !editable;
     byId('updated').textContent = '';
@@ -594,13 +629,13 @@ function buildCallDraft(raw, now=new Date()) {
     clearDraft();
     callStatus.textContent = editable ? '' : 'Редактируются только вымышленные контакты.';
     card.hidden = false;
-    card.scrollIntoView({ block: 'nearest' });
+    card.scrollIntoView({block:'start'});
   }
 
   close.onclick = () => {
     if(saving || !allowClose()) return false;
     card.hidden = true;
-    active = null;
+    active = null;epoch++;historyBox.open=false;events.replaceChildren();
   };
 
   byId('profile').oninput=()=>{dirtyProfile=true;byId('updated').textContent='Изменения не сохранены.';progress('profile','есть несохранённые изменения.');
@@ -640,20 +675,99 @@ function buildCallDraft(raw, now=new Date()) {
       saving = save.disabled = load.disabled = close.disabled = byId('profile').disabled = false; }
   };
 
-  card.onsubmit = async event => {
+  const stamp=iso=>iso.slice(0,10).split('-').reverse().join('.')+' · '+iso.slice(11,16);
+  const historyBox=byId('history'), events=byId('events');
+  let attempt, epoch=0;
+  function renderAgenda(){
+    const now=minsk(new Date()), due=contacts.filter(c=>c.callback_at).sort((a,b)=>a.callback_at.localeCompare(b.callback_at));
+    byId('agenda').hidden=!loaded;
+    byId('agenda-title').textContent='Перезвоны · '+due.length;
+    for(const past of [true,false]){
+      const group=byId(past?'late':'soon');
+      group.replaceChildren();
+      for(const c of due.filter(c=>(c.callback_at<=now)===past)){
+        const b=document.createElement('button');
+        b.type='button';b.textContent=stamp(c.callback_at)+' · '+c.full_name+' · '+c.phone;
+        b.onclick=()=>openContact(c);group.append(b);
+      }
+      if(!group.childElementCount) group.textContent='Нет';
+    }
+  }
+  let agendaMinute='';
+  setInterval(()=>{
+    if(!loaded||document.hidden||!byId('agenda').open)return;
+    const now=minsk(new Date());
+    if(now!==agendaMinute){agendaMinute=now;renderAgenda()}
+  },5000);
+  byId('agenda').ontoggle=()=>{if(byId('agenda').open)renderAgenda()};
+  byId('copy-number').onclick=async()=>{
+    const who=active;
+    try{
+      await navigator.clipboard.writeText(who.phone);
+      if(active===who)byId('copied').textContent='Номер скопирован.';
+    }catch{
+      if(active===who)byId('copied').textContent='Выдели номер выше и скопируй вручную.';
+    }
+  };
+  async function showHistory(){
+    if(!historyBox.open || !active || !tg?.initData)return;
+    const seq=++epoch;
+    events.textContent='Загружаем…';
+    try{
+      const res=await fetch('https://scapvbifotpvbwyavwya.supabase.co/functions/v1/gvs-auth',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({initData:tg.initData,action:'call_history',contactId:String(active.id)})
+      });
+      const data=await res.json();
+      if(seq!==epoch)return;
+      if(!res.ok||!Array.isArray(data.history))throw Error();
+      events.textContent=data.history.length?'':'Разговоров пока нет.';
+      for(const item of data.history){
+        const row=document.createElement('p'),title=document.createElement('strong');
+        title.textContent=item.saved?'Сохранено '+item.saved:'Прежняя заметка · дата неизвестна';
+        row.append(title,document.createElement('br'),item.note);
+        if(item.planned)row.append(document.createElement('br'),'Тогда планировали на '+item.planned);
+        events.append(row);
+      }
+    }catch{if(seq===epoch)events.textContent='История недоступна. Открой её ещё раз.'}
+  }
+  historyBox.ontoggle=showHistory;
+  function currentPlan(){
+    byId('plan').textContent=active.callback_at?'Назначено на '+stamp(active.callback_at):'Перезвон не назначен';
+    byId('finish').hidden=!active.callback_at;
+    byId('latest').textContent=active.last_call_note?'Последний итог · '+active.last_call_note:'';
+  }
+  byId('move').onclick=()=>submitCall(false,true);
+  byId('finish').onclick=()=>submitCall(true);
+  card.onsubmit=event=>{
     event.preventDefault();
+    if(event.submitter===save)submitCall(false);
+  };
+  async function submitCall(finish,timeOnly=false){
+
     if (saving || !isDemoContact(active?.full_name, active?.phone)) return;
     if (!tg?.initData) {
       callStatus.textContent = 'Открой страницу из Telegram-бота.';
       return;
     }
     const contact = active;
-    const callNote = note.value.trim();
+    if(finish && (!contact.callback_at||date.value!==contact.callback_at)){
+      callStatus.textContent='Сначала проверь изменённое время в форме.';return;
+    }
+    const callNote = finish||timeOnly?'':note.value.trim();
     if(!date.reportValidity()) return;
     if(date.value && date.value!==active.callback_at && date.value<=minsk(new Date())){
       callStatus.textContent='Укажи время в будущем по Минску.';return;
     }
-    const callbackAt = date.value || null;
+    const callbackAt = finish?null:(date.value || null);
+    const changed=callbackAt!==(contact.callback_at||null);
+    if(!callNote&&!changed){callStatus.textContent='Заполни итог или измени время.';return}
+    if(!callbackAt && !callNote && !contact.callback_at)return;
+    if(changed && contact.callback_at && !confirm((callbackAt?'Перенести на '+stamp(callbackAt):'Завершить перезвон')+' вместо '+stamp(contact.callback_at)+'?'+(finish?' Новый итог не запишется.':'')))return;
+    const action=callNote?'record_call':'schedule_callback';
+    const signature=JSON.stringify([action,callNote,callbackAt]);
+    if(attempt?.signature!==signature)attempt={signature,id:crypto.randomUUID()};
+    byId('move').disabled=byId('finish').disabled=true;
     saving = true;
     save.disabled = close.disabled = load.disabled = note.disabled = date.disabled = true;
     progress('call','сохранение…');
@@ -662,21 +776,24 @@ function buildCallDraft(raw, now=new Date()) {
       const res = await fetch('https://scapvbifotpvbwyavwya.supabase.co/functions/v1/gvs-auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ initData: tg.initData, action: 'save_call', contactId: String(contact.id), callNote, callbackAt })
+        body: JSON.stringify({ initData: tg.initData, action, contactId:String(contact.id),callNote,callbackAt,expectedAt:contact.callback_at??null,expectedNote:contact.last_call_note??null,requestId:attempt.id })
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.ok) {
-        callStatus.textContent = accessError(res.status) || 'Не удалось сохранить. Код: ' + res.status;
+        callStatus.textContent = res.status===409?'Данные изменились. Проверь список перед повтором.':accessError(res.status) || 'Не удалось сохранить. Код: ' + res.status;
         return;
       }
-      contact.last_call_note = callNote;
+      if(callNote){contact.last_call_note=callNote;note.value='';}
+      attempt=null;date.value=callbackAt||'';
       contact.callback_at = callbackAt;
-      callStatus.textContent = 'Сохранено.';
+      currentPlan();renderAgenda();if(callNote)showHistory();
+      callStatus.textContent = callNote?'Сохранено.':(!callbackAt?'Перезвон завершён.':'Время обновлено без записи разговора.')+(note.value.trim()?' Итог не сохранён.':'');
     } catch {
       callStatus.textContent = 'Не удалось получить ответ от сервера.';
     } finally {
-      if(callStatus.textContent==='Сохранено.') dirtyCall=false;
-      progress('call',callStatus.textContent==='Сохранено.'?'сохранён.':'нет подтверждения. Проверь карточку перед повтором.');
+      byId('move').disabled=byId('finish').disabled=false;
+      if(!attempt)dirtyCall=Boolean(note.value.trim());
+      progress('call',!attempt?(dirtyCall?'итог ещё не сохранён.':callStatus.textContent==='Сохранено.'?'сохранён.':callStatus.textContent):'нет подтверждения. Проверь карточку перед повтором.');
       saving = false;
       save.disabled = close.disabled = load.disabled = note.disabled = date.disabled = false;
     }
@@ -812,7 +929,7 @@ function buildCallDraft(raw, now=new Date()) {
     const stale=byId('stale'),wasStale=!stale.hidden;
     stale.hidden=true;
 
-    loaded = false;
+    loaded = false;byId("agenda").hidden=true;
 
     contacts = [];
 
@@ -847,7 +964,7 @@ function buildCallDraft(raw, now=new Date()) {
       load.textContent='Обновить';
       byId('crew').hidden = false;
 
-      loaded = true;
+      loaded = true;renderAgenda();
 
       renderContacts();
 
