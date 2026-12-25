@@ -50,6 +50,8 @@
   select{width:100%;min-width:0;min-height:44px;font:inherit;font-weight:450;background:white;color:var(--ink);border:1px solid #aebacc;border-radius:9px;padding:8px;margin-top:5px}
   fieldset{border:1px solid var(--line);min-inline-size:0;margin:12px 0;border-radius:12px;padding:12px}
   legend{font-weight:720;color:var(--blue-dark)}
+  #new-team:not(.crew){grid-template-columns:1fr}
+  #new-count-row[hidden],#new-count-row[hidden] input{display:none!important}
   .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}
   .pair label{min-width:0;font-size:14px}
   .pair input,.pair select{font-size:16px;font-weight:450}
@@ -105,8 +107,8 @@
   <p><label>Телефон<br><input id="contact-phone" type="tel"></label></p>
 
 
-  <div class="pair"><label>Тип<select id="new-kind"><option value="">Выберите</option><option value="worker">Рабочий</option><option value="crew">Бригада</option></select></label>
-    <label>Человек<input id="new-count" type="number" min="1" max="9999" step="1" inputmode="numeric" disabled></label></div>
+  <div class="pair" id="new-team"><label>Тип<select id="new-kind"><option value="">Выберите</option><option value="worker">Рабочий</option><option value="crew">Бригада</option></select></label>
+    <label hidden id="new-count-row">Человек<input id="new-count" type="number" min="1" max="9999" step="1" inputmode="numeric" disabled></label></div>
     <label>Занятость<select id="new-state"><option value="unknown">Уточнить</option><option value="free">Свободен</option><option value="busy">Занят</option></select></label>
     <p><label>Специальность<br><input id="new-trade" maxlength="60" placeholder="Сварщик"></label></p>
     <p id="new-date-row" hidden><label>Дата освобождения<br><input type="date" id="new-date" disabled min="2000-01-01" max="2099-12-31"></label></p>
@@ -137,8 +139,16 @@ function fillCard(p,c={}) {
   field('state').value=c.work_status || 'unknown';
   field('rate').value=c.rate_byn ?? '';
   field('unit').value=c.rate_unit || '';
+  let crewDraft='', previousKind='';
   field('kind').onchange=()=>{
     const k=field('kind').value;
+    if(p==='new'){
+      if(previousKind==='crew' && k!=='crew') crewDraft=field('count').value;
+      if(previousKind!=='crew' && k==='crew') field('count').value=crewDraft;
+      previousKind=k;
+      document.getElementById('new-count-row').hidden=k!=='crew';
+      document.getElementById('new-team').classList.toggle('crew',k==='crew');
+    }
     field('count').disabled=k!=='crew';
     if(k!=='crew') field('count').value=k==='worker'?'1':'';
   };
@@ -146,6 +156,7 @@ function fillCard(p,c={}) {
     field('rate').disabled=['','deal'].includes(field('unit').value);
     if(field('rate').disabled) field('rate').value='';
   };
+  if(p==='new') field('kind').oninput=field('kind').onchange;
   field('kind').onchange();
   field('unit').onchange();
 }
@@ -196,6 +207,7 @@ saveButton.onclick = async () => {
   }
 
   if (!tg?.initData) return;
+  cardInput('new','kind').onchange();
   syncNewDate();
   const fields = profileFields('new');
   if (!fields) { saveResult.textContent = invalidProfile; return; }
