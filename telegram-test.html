@@ -275,6 +275,7 @@ saveButton.onclick = async () => {
   </fieldset></details>
   <button type="button" id="reset-search" hidden>Сбросить поиск и фильтры</button>
   <p id="list-status" role="status"></p>
+  <div role="status" id="erase-result"></div>
 
   <ul id="contacts-list"></ul>
 
@@ -326,7 +327,17 @@ saveButton.onclick = async () => {
     <button id="call-save" type="submit">Сохранить звонок</button>
     <button id="call-close" type="button">Закрыть</button>
     <p id="call-status" role="status"></p>
+    <button id="erase" type="button" style="background:white;border:1px solid #b42318;color:#a61b13">Удалить контакт</button>
   </form>
+  <dialog id="erase-dialog" aria-labelledby="erase-title" style="width:min(90vw,360px);box-sizing:border-box;border:0;border-radius:16px;padding:20px;color:#172c44">
+    <strong id="erase-title">Удалить контакт навсегда?</strong>
+    <p id="erase-target" style="white-space:pre-line;overflow-wrap:anywhere"></p>
+    <p>История разговоров и черновики этой карточки исчезнут. Запланированные перезвоны отменятся. Уже отправленное уведомление отозвать нельзя.</p>
+    <p role="alert" id="erase-error"></p>
+    <button type="button" id="erase-cancel" autofocus>Отмена</button>
+    <button type="button" id="erase-yes" style="background:#ac2016;color:white;margin-top:10px">Удалить навсегда</button>
+  </dialog>
+
 
 </section>
 
@@ -604,6 +615,8 @@ function buildCallDraft(raw, now=new Date()) {
     if(saving || !allowClose()) return;
     dirtyProfile=dirtyCall=false;
     active = contact;
+    erased.textContent='';
+    byId('erase').hidden=!isDemoContact(contact.full_name,contact.phone);
     delete pending.call; delete pending.profile; report.textContent='';
     const editable = isDemoContact(contact.full_name, contact.phone);
     byId('call-name').textContent = contact.full_name;
@@ -632,6 +645,48 @@ function buildCallDraft(raw, now=new Date()) {
     card.scrollIntoView({block:'start'});
   }
 
+  const dialog=byId('erase-dialog'), yes=byId('erase-yes'), cancelErase=byId('erase-cancel');
+  const eraseError=byId('erase-error'), erased=byId('erase-result');
+  let target=null;
+  byId('erase').onclick=()=>{
+    if(saving || !tg?.initData || !isDemoContact(active?.full_name,active?.phone))return;
+    target=active;
+    byId('erase-target').textContent=target.full_name+'\n'+target.phone;
+    eraseError.textContent=erased.textContent='';
+    dialog.showModal();
+  };
+  dialog.oncancel=e=>{if(saving)e.preventDefault()};
+  cancelErase.onclick=()=>{if(!saving)dialog.close()};
+  yes.onclick=async()=>{
+    if(!dialog.open || saving || !target || active!==target || !tg?.initData)return;
+    const contactId=String(target.id);
+    saving=yes.disabled=cancelErase.disabled=true;
+    eraseError.textContent='Удаляем…';
+    try {
+      const res=await fetch('https://scapvbifotpvbwyavwya.supabase.co/functions/v1/gvs-auth',{
+        method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(15000),
+        body:JSON.stringify({initData:tg.initData,action:'delete_contact',confirmed:true,contactId,fullName:target.full_name,phone:target.phone})
+      });
+      const data=await res.json().catch(()=>null);
+      if(!res.ok || !data?.ok || data.deletedId!==contactId){
+        eraseError.textContent=accessError(res.status) || (res.status===409 ?
+          'Напоминание ещё обрабатывается. Повтори позже.' : 'Удаление не подтверждено. Закрой окно и обнови список.');
+        return;
+      }
+      contacts=contacts.filter(c=>String(c.id)!==contactId);
+      active=target=attempt=null;epoch++;historyBox.open=false;events.replaceChildren();
+      draftInput.value=note.value=date.value='';
+      card.hidden=true;dialog.close();
+      const selected=trade.value;
+      refreshTrades();
+      if(selected && !trade.value)trade.add(new Option(selected,selected,true,true));
+      renderContacts();renderAgenda();
+      erased.textContent='Контакт удалён.';
+      status.scrollIntoView({block:'center'});
+    } catch {
+      eraseError.textContent='Нет подтверждения. Закрой окно и обнови список.';
+    } finally {saving=yes.disabled=cancelErase.disabled=false}
+  };
   close.onclick = () => {
     if(saving || !allowClose()) return false;
     card.hidden = true;
