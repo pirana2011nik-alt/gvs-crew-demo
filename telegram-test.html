@@ -108,7 +108,7 @@
     <label>Человек<input id="new-count" type="number" min="1" max="9999" step="1" inputmode="numeric" disabled></label></div>
     <label>Занятость<select id="new-state"><option value="unknown">Уточнить</option><option value="free">Свободен</option><option value="busy">Занят</option></select></label>
     <p><label>Специальность<br><input id="new-trade" maxlength="60" placeholder="Сварщик"></label></p>
-    <p><label>Дата освобождения<br><input type="date" id="new-date" min="2000-01-01" max="2099-12-31"></label></p>
+    <p id="new-date-row" hidden><label>Дата освобождения<br><input type="date" id="new-date" disabled min="2000-01-01" max="2099-12-31"></label></p>
     <div class="pair"><label>Условие<select id="new-unit"><option value="">Без ставки</option><option value="hour">За час</option><option value="shift">За смену</option><option value="m2">За м²</option><option value="deal">Договорная</option></select></label>
     <label>Ставка, BYN<input id="new-rate" type="text" inputmode="decimal" maxlength="10" placeholder="0,00" disabled></label></div>
   <button id="save-contact" type="button" disabled>Сохранить контакт</button>
@@ -148,7 +148,15 @@ function fillCard(p,c={}) {
   field('kind').onchange();
   field('unit').onchange();
 }
+function syncNewDate() {
+  const busy = cardInput('new','state').value === 'busy';
+  document.getElementById('new-date-row').hidden = !busy;
+  cardInput('new','date').disabled = !busy;
+}
+cardInput('new','state').addEventListener('change',syncNewDate);
+window.addEventListener('pageshow',syncNewDate);
 fillCard('new');
+syncNewDate();
 function profileFields(prefix) {
   const f=k=>cardInput(prefix,k);
   const person_kind=f('kind').value, headcount=Number(f('count').value);
@@ -186,8 +194,16 @@ saveButton.onclick = async () => {
   }
 
   if (!tg?.initData) return;
+  syncNewDate();
   const fields = profileFields('new');
   if (!fields) { saveResult.textContent = invalidProfile; return; }
+  if (fields.card.work_status === 'free') {
+    fields.available_from = new Intl.DateTimeFormat('sv-SE', {
+      timeZone:'Europe/Minsk',year:'numeric',month:'2-digit',day:'2-digit'
+    }).format(new Date());
+  } else if (fields.card.work_status !== 'busy') {
+    delete fields.available_from;
+  }
   saveButton.disabled = true;
   document.querySelector('#create-panel').inert=true;
 
@@ -218,6 +234,7 @@ saveButton.onclick = async () => {
 
     if (response.status === 201) {
       fillCard('new');
+      syncNewDate();
       document.querySelector('#new-date').value = '';
       document.querySelector('#new-trade').value = '';
       document.querySelector('#contact-name').value = '';
