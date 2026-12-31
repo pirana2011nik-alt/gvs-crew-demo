@@ -4,7 +4,7 @@
 
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zhE6Q9iwCIb4Tsv6sXQZzYrDhUyQqDDaGJ1UGmyoUdY=' 'sha256-hZm1hWfpOSh3LKAxF/sz/6nRKUDjW8dMV8XIXorsWpY=' 'sha256-wWRxK6sqOs341SJMxkdp8bFyXgehYI0Ge1ZdAz3DKGE=' 'sha256-fbhY0ybYLnce8so2mbz44AKS28f1n+lRAnahQTYiIEw='; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CTexUsejKg34fy5xVJ983acZRXwQjdhCbLoPXKfpTPk=' 'sha256-hZm1hWfpOSh3LKAxF/sz/6nRKUDjW8dMV8XIXorsWpY=' 'sha256-wWRxK6sqOs341SJMxkdp8bFyXgehYI0Ge1ZdAz3DKGE=' 'sha256-fbhY0ybYLnce8so2mbz44AKS28f1n+lRAnahQTYiIEw='; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style id="gvs-brand-style">
@@ -93,7 +93,14 @@
 
 
 <main class="gvs-shell">
-<style>[hidden]{display:none!important}#copy-number,#dial{display:none!important}</style><section id="gate"><h2>P02 · локальная проба</h2><p>Сборка P02.1 · Только вымышленные данные. Без уведомлений. Используйте отдельный тестовый пароль. Пароль от 16 знаков. При первом открытии повторите его. Для восстановления в пустом браузере введите пароль и выберите файл.</p><input type=password id=pass autocomplete=off placeholder="Пароль"><input type=password id=repeat autocomplete=off placeholder="Повтор"><button id=unlock>Открыть</button><input id=import type=file><p id=err></p></section><div id=app hidden><button id=export>Скачать зашифрованную копию</button><button id=lock>Закрыть</button><script>(()=>{
+<style>[hidden]{display:none!important}#copy-number,#dial{display:none!important}</style><style>#gate button,#gate input{width:100%;margin:6px 0 14px}#err{color:#962817;font-weight:bold}#gate{padding:14px}</style>
+<section id="gate"><small>ГранВелСтрой · P02.2 · Только тест</small>
+<h2 id="mode">Локальная база</h2><p id="help">Откройте страницу в Safari на iPhone.</p>
+<label>Пароль<input type="password" id="pass" autocomplete="current-password" autocapitalize="none" spellcheck="false"></label>
+<label id="again" hidden>Повторите пароль<input type="password" id="repeat" autocomplete="new-password" autocapitalize="none" spellcheck="false"></label>
+<p role="alert" id="err"></p><button id="unlock" disabled>Открыть</button>
+<label hidden id="restore">Восстановить из файла .gvs<input id="import" type="file"></label>
+<small>В Safari и во встроенном браузере могут быть разные базы. Не удаляйте данные сайта.</small></section><div id=app hidden><button id=export>Скачать зашифрованную копию</button><button id=lock>Закрыть</button><script>(()=>{
 function lockVault(){key=null;items=[];$('app').hidden=true;$('app').replaceChildren();$('gate').hidden=false;$('gate').textContent='База закрыта. Обновите страницу для входа.'}
 const $=id=>document.getElementById(id),store='P02-demo',enc=new TextEncoder(),bytes=n=>crypto.getRandomValues(new Uint8Array(n));
 let key,salt,original,items,busy=false;
@@ -103,36 +110,63 @@ async function seal(data){
  const iv=bytes(12),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(data)));
  return ['P02',base(salt),base(iv),base(new Uint8Array(ct))].join('.');
 }
+let existing=false;
+const error=t=>$('err').textContent=t;
+function setup(){
+ if(!window.isSecureContext||!window.crypto?.subtle||!crypto.randomUUID)return error('Шифрование недоступно. Откройте ссылку в обновлённом Safari.');
+ try{existing=localStorage.getItem(store)!==null}catch{return error('Браузер запретил доступ к базе. Откройте ссылку в Safari.')}
+ $('mode').textContent=existing?'Открыть сохранённую базу':'Создать тестовую базу';
+ $('help').textContent=existing?'Введите сохранённый пароль один раз.':'В этом браузере базы нет. Введите отдельный пароль от 16 знаков дважды. Для восстановления введите пароль копии и выберите файл.';
+ $('pass').autocomplete=existing?'current-password':'new-password';
+ $('again').hidden=$('restore').hidden=existing;
+ $('repeat').disabled=existing;
+ $('unlock').textContent=existing?'Открыть':'Создать базу';
+ $('unlock').disabled=false;
+}
+setup();
 async function unlock(file){
- if(busy||key)return;
- busy=true;
+ if(busy||key||$('unlock').disabled)return;
+ let pass=$('pass').value;
+ if(!pass)return error('Введите пароль. Если iPhone его не подставил, вставьте из приложения «Пароли».');
+ if(pass.length<16)return error('Пароль короче 16 знаков. Проверьте, что он вставлен полностью.');
+ if(!file&&!existing&&!$('repeat').value)return error('Вставьте тот же пароль в поле повтора.');
+ if(!file&&!existing&&pass!==$('repeat').value)return error('Пароли не совпадают. Проверьте второе поле.');
+ busy=true;$('unlock').disabled=true;error('Проверяем…');
+ let why='Нет доступа к хранилищу. Откройте страницу в Safari.';
  try{
  original=localStorage.getItem(store);
- if(file&&(original||file.size>1000000))throw Error();
+ if((original!==null)!==existing||file&&existing){why='Хранилище изменилось. Обновите страницу для входа.';throw Error()}
+ why=file?'Не удалось прочитать копию. Выберите файл .gvs.':'Формат сохранённой базы повреждён. Ничего не заменено.';
+ if(file&&file.size>1000000)throw Error();
  const raw=file?await file.text():original;
- let pass=$('pass').value;
- if(pass.length<16||(!raw&&pass!==$('repeat').value))throw Error();
- const [v,s,i,c]=raw?raw.split('.'):[];if(raw&&v!=='P02')throw Error();
+ if(raw!==null&&!/^P02[.][a-f0-9]{32}[.][a-f0-9]{24}[.](?:[a-f0-9]{2}){16,}$/.test(raw))throw Error();
+ const [v,s,i,c]=raw?raw.split('.'):[];why='Шифрование недоступно. Проверьте вход в Safari.';
  salt=raw?unhex(s):bytes(16);
  const material=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);
  key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+ why=file?'Не удалось расшифровать копию. Проверьте пароль и файл.':'База найдена. Пароль не подошёл или данные повреждены. Ничего не заменено.';
  items=raw?JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unhex(i)},key,unhex(c)))):[];
  if(!Array.isArray(items)||items.length>1||items.some(x=>!Array.isArray(x.history)||x.history.some(h=>h.note!=='Synthetic note')||(x.last_call_note&&x.last_call_note!=='Synthetic note')||(x.trade&&x.trade!=='Штукатур')||x.full_name!=='Synthetic 01'||x.phone!=='+12025550173'))throw Error();
+ why='Не удалось сохранить базу. Проверьте доступное место и разрешения Safari.';
+ if(original===null){
  const next=raw||await seal(items);
- if(original!==localStorage.getItem(store))throw Error();
- localStorage.setItem(store,next); original=next;
+ if(localStorage.getItem(store)!==null)throw Error();
+ localStorage.setItem(store,next);original=next;
+ }
+ $('pass').value=$('repeat').value='';error('');
  $('gate').hidden=true;$('app').hidden=false;$('load-contacts').click();
- }catch{key=null;$('err').textContent='Проверь пароль и копию. Импорт только в пустое хранилище.'}
- finally{busy=false;$('pass').value=$('repeat').value=''}
+ }catch{key=null;items=[];error(why)}
+ finally{busy=false;$('unlock').disabled=false}
 }
 $('unlock').onclick=()=>unlock();
-$('import').onchange=e=>unlock(e.target.files[0]);
+$('import').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file)unlock(file)};
+for(const f of [$('pass'),$('repeat')])f.oninput=()=>{if(!busy&&!$('unlock').disabled)error('')};
 $('lock').onclick=()=>lockVault();
 $('export').onclick=()=>{
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([original],{type:'application/octet-stream'}));a.download='P02-'+Date.now()+'.gvs';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 };
 addEventListener('storage',()=>lockVault());
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&key){$('app').hidden=true;lockVault()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&key&&!busy){$('app').hidden=true;lockVault()}});
 window.localRequest=async opts=>{
  const reply=(status=200,data={})=>Response.json({ok:status===200||status===201,...data},{status});
  if(!key||busy)return reply(401);
