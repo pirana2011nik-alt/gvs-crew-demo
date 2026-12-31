@@ -1,0 +1,1167 @@
+<!doctype html>
+
+<html lang="ru">
+
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zhE6Q9iwCIb4Tsv6sXQZzYrDhUyQqDDaGJ1UGmyoUdY=' 'sha256-hZm1hWfpOSh3LKAxF/sz/6nRKUDjW8dMV8XIXorsWpY=' 'sha256-wWRxK6sqOs341SJMxkdp8bFyXgehYI0Ge1ZdAz3DKGE=' 'sha256-fbhY0ybYLnce8so2mbz44AKS28f1n+lRAnahQTYiIEw='; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style id="gvs-brand-style">
+  :root{color-scheme:light;--ink:#17243b;--muted:#435572;--blue:#2154a0;--blue-dark:#193e78;--line:#c8d3e2;--bg:#f3f6fa;--surface:#fff}
+  *{box-sizing:border-box}
+  html{background:var(--bg)}
+  body{margin:0;color:var(--ink);font:16px/1.5 system-ui,-apple-system,sans-serif}
+  .gvs-shell{width:min(100%,600px);margin:auto;padding:20px 16px 36px;display:grid;gap:14px;min-width:0}
+  .gvs-header,.gvs-panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;min-width:0}
+  .gvs-header{border-top:5px solid var(--blue);padding:10px 14px}
+  .gvs-eyebrow{margin:0;color:var(--blue-dark);font-size:13px;font-weight:750;letter-spacing:.035em}
+  h1,h2,h3{line-height:1.2;overflow-wrap:anywhere}
+  h1{font-size:clamp(25px,6vw,34px);margin:0}
+  h2{font-size:22px;margin:0 0 14px}
+  h3{margin:0 0 4px;font-size:20px}
+  p{margin:12px 0}
+  #create-panel>p{margin:8px 0}
+  label{font-weight:620}
+  input,textarea,button{font:inherit;min-width:0;max-width:100%;border-radius:9px}
+  input,textarea{width:100%;margin-top:5px;padding:10px 12px;border:1px solid #aebacc;color:var(--ink);background:#fff;min-height:44px}
+  textarea{display:block;resize:vertical}
+  button{min-height:44px;padding:10px 14px;border:1px solid transparent;background:var(--blue);color:#fff;font-weight:680;cursor:pointer}
+  button:hover:not(:disabled){background:var(--blue-dark)}
+  button:disabled{background:#e2e8f1;color:#435572;cursor:default}
+  button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #6f9ee0;outline-offset:2px}
+  #save-contact,#load-contacts{width:100%}
+  #call-close,#draft-use{background:#e9f0fb;color:var(--blue-dark);border-color:#b9c9de}
+  #call-close:hover,#draft-use:hover{background:#dae7f8}
+  [role=status]{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+  [role=status]:empty{display:none}
+  #contacts-list{list-style:none;padding:0;display:grid;gap:8px}
+  #contacts-list:empty{margin:0}
+  #contacts-list button{text-align:left;width:100%;background:#eef4fc;color:var(--blue-dark);border-color:#c5d5e9;white-space:normal;overflow-wrap:anywhere}
+  #contacts-list button:hover{background:#dae8f9}
+  #call-card{background:#f8faff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:14px;min-width:0}
+  #call-phone{margin-top:4px;color:var(--muted);overflow-wrap:anywhere}
+  #call-draft{min-inline-size:0;background:#fff;border:1px solid var(--line);border-radius:10px;margin:14px 0;padding:12px}
+  #call-draft legend{color:var(--blue-dark);font-weight:720;padding:0 4px}
+  #call-draft > p:first-of-type{margin-top:0;font-size:14px;color:var(--muted)}
+  #call-draft button,#call-card > button{margin:4px 4px 0 0}
+  [hidden]{display:none!important}
+  #create-panel #new-date-row[hidden], #create-panel #new-date-row[hidden] *{display:none!important}
+  #create-panel:has(#new-state option:checked:not([value="busy"])) #new-date-row{display:none!important}
+  @media(max-width:370px){.gvs-shell{padding-right:10px;padding-left:10px}.gvs-panel{padding:14px}#call-draft button,#call-card > button{width:100%;margin-right:0}}
+  select{width:100%;min-width:0;min-height:44px;font:inherit;font-weight:450;background:white;color:var(--ink);border:1px solid #aebacc;border-radius:9px;padding:8px;margin-top:5px}
+  fieldset{border:1px solid var(--line);min-inline-size:0;margin:12px 0;border-radius:12px;padding:12px}
+  legend{font-weight:720;color:var(--blue-dark)}
+  #new-team:not(.crew){grid-template-columns:1fr}
+  #new-count-row[hidden],#new-count-row[hidden] input{display:none!important}
+  .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}
+  .pair label{min-width:0;font-size:14px}
+  .pair input,.pair select{font-size:16px;font-weight:450}
+  small{color:var(--muted);display:block;font-size:14px;line-height:1.4;margin:8px 0}
+  #contacts-list button span{display:block;font-weight:450;font-size:14px;margin-top:4px}
+  #contacts-list button strong{display:block;font-size:15px;margin-top:6px}
+  #contacts-list button.ready{border-left:4px solid #087768;background:#edfaf6;color:#075446}
+  #reset-search{background:white;color:var(--blue-dark);border-color:var(--line);width:100%}
+  @media(max-width:360px){.pair{grid-template-columns:1fr}}
+  #draft-result:not(:empty),#draft-progress:not(:empty){background:#eef4fc;padding:12px;border-radius:10px;color:#173961;line-height:1.6;margin:12px 0}
+  #draft-progress:not(:empty){background:#fff4db;color:#633e0d}
+  #apply-time{width:21px;min-height:21px;margin:0;vertical-align:middle}
+  #time-choice{display:block;font-size:15px;padding:8px 0}
+  [role=tablist]{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:#dfe8f5;border-radius:14px;position:sticky;top:0;z-index:3}
+  [role=tab]{padding:9px 3px;font-size:clamp(14px,4vw,16px)}
+  [role=tab][aria-selected=false]:not(:hover){background:transparent;color:var(--blue-dark)}
+  [role=tab][aria-selected=true]{box-shadow:0 2px 5px #18386533}
+  html{scroll-padding-top:62px}
+  #load-contacts{width:auto;background:#eef4fc;color:var(--blue-dark);font-size:14px}
+  .list-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+  .list-heading h2{margin:0}
+  #crew{margin:0;border:none;padding:0}
+  summary{cursor:pointer;color:var(--blue-dark);padding:10px 0;font-weight:680}
+  #stale{color:#744307}
+  #dial{display:inline-block;background:#087768;color:white;font-weight:700;padding:10px 14px;border-radius:9px;text-decoration:none}
+  #agenda button{display:block;width:100%;text-align:left;font-size:14px;margin:6px 0;overflow-wrap:anywhere}
+  #late button{background:#fff0df;color:#802f12}
+  #soon button{background:#e9f0fb;color:var(--blue-dark)}
+  #call-phone{user-select:all;-webkit-user-select:all}
+  #events,#latest{white-space:pre-wrap;overflow-wrap:anywhere}
+  #events{max-height:45vh;overflow:auto}
+  #events p{border-top:1px solid var(--line);padding-top:8px}
+  #finish{background:#fff;color:var(--blue-dark);border-color:var(--line)}
+</style>
+<title>Контакты · ГранВелСтрой</title>
+
+
+
+<main class="gvs-shell">
+<style>[hidden]{display:none!important}#copy-number,#dial{display:none!important}</style><section id="gate"><h2>P02 · локальная проба</h2><p>Сборка P02.1 · Только вымышленные данные. Без уведомлений. Используйте отдельный тестовый пароль. Пароль от 16 знаков. При первом открытии повторите его. Для восстановления в пустом браузере введите пароль и выберите файл.</p><input type=password id=pass autocomplete=off placeholder="Пароль"><input type=password id=repeat autocomplete=off placeholder="Повтор"><button id=unlock>Открыть</button><input id=import type=file><p id=err></p></section><div id=app hidden><button id=export>Скачать зашифрованную копию</button><button id=lock>Закрыть</button><script>(()=>{
+function lockVault(){key=null;items=[];$('app').hidden=true;$('app').replaceChildren();$('gate').hidden=false;$('gate').textContent='База закрыта. Обновите страницу для входа.'}
+const $=id=>document.getElementById(id),store='P02-demo',enc=new TextEncoder(),bytes=n=>crypto.getRandomValues(new Uint8Array(n));
+let key,salt,original,items,busy=false;
+const base=a=>Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');
+function unhex(s){if(!/^(?:[0-9a-f]{2})+$/.test(s))throw Error();return Uint8Array.from(s.match(/../g),x=>parseInt(x,16))}
+async function seal(data){
+ const iv=bytes(12),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(data)));
+ return ['P02',base(salt),base(iv),base(new Uint8Array(ct))].join('.');
+}
+async function unlock(file){
+ if(busy||key)return;
+ busy=true;
+ try{
+ original=localStorage.getItem(store);
+ if(file&&(original||file.size>1000000))throw Error();
+ const raw=file?await file.text():original;
+ let pass=$('pass').value;
+ if(pass.length<16||(!raw&&pass!==$('repeat').value))throw Error();
+ const [v,s,i,c]=raw?raw.split('.'):[];if(raw&&v!=='P02')throw Error();
+ salt=raw?unhex(s):bytes(16);
+ const material=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);
+ key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+ items=raw?JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unhex(i)},key,unhex(c)))):[];
+ if(!Array.isArray(items)||items.length>1||items.some(x=>!Array.isArray(x.history)||x.history.some(h=>h.note!=='Synthetic note')||(x.last_call_note&&x.last_call_note!=='Synthetic note')||(x.trade&&x.trade!=='Штукатур')||x.full_name!=='Synthetic 01'||x.phone!=='+12025550173'))throw Error();
+ const next=raw||await seal(items);
+ if(original!==localStorage.getItem(store))throw Error();
+ localStorage.setItem(store,next); original=next;
+ $('gate').hidden=true;$('app').hidden=false;$('load-contacts').click();
+ }catch{key=null;$('err').textContent='Проверь пароль и копию. Импорт только в пустое хранилище.'}
+ finally{busy=false;$('pass').value=$('repeat').value=''}
+}
+$('unlock').onclick=()=>unlock();
+$('import').onchange=e=>unlock(e.target.files[0]);
+$('lock').onclick=()=>lockVault();
+$('export').onclick=()=>{
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([original],{type:'application/octet-stream'}));a.download='P02-'+Date.now()+'.gvs';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+};
+addEventListener('storage',()=>lockVault());
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&key){$('app').hidden=true;lockVault()}});
+window.localRequest=async opts=>{
+ const reply=(status=200,data={})=>Response.json({ok:status===200||status===201,...data},{status});
+ if(!key||busy)return reply(401);
+ busy=true;
+ try{
+ const p=JSON.parse(opts.body),a=p.action,copy=structuredClone(items),x=copy.find(r=>r.id===p.contactId);
+ if(a==='list_contacts')return reply(200,{contacts:copy});
+ if(a==='call_history'&&x)return reply(200,{history:x.history});
+ if(p.trade&&p.trade!=='Штукатур'||p.callNote&&p.callNote!=='Synthetic note')return reply(400);
+ if(a==='add_contact'){
+ if(copy.length)return reply(409);
+ if(p.fullName!=='Synthetic 01'||p.phone!=='+12025550173'||!p.confirmed||p.source!=='fixture'||p.purpose!=='test'||p.basis!=='dummy')return reply(400);
+ copy.push({id:crypto.randomUUID(),full_name:p.fullName,phone:p.phone,...p.card,trade:p.trade,available_from:p.available_from,history:[],callback_at:null,last_call_note:null});
+ }else if(!x)return reply(404);
+ else if(a==='update_crew')Object.assign(x,p.card,{trade:p.trade,available_from:p.available_from});
+ else if(a==='delete_contact'&&p.confirmed&&x.phone===p.phone&&x.full_name===p.fullName)copy.splice(copy.indexOf(x),1);
+ else if(['record_call','schedule_callback'].includes(a)){
+ if(p.expectedAt!==x.callback_at||p.expectedNote!==x.last_call_note)return reply(409);
+ if(a==='record_call'){
+ if(!p.callNote||x.history.some(h=>h.key===p.requestId))return reply(409);
+ x.last_call_note=p.callNote;x.history.unshift({key:p.requestId,note:p.callNote,planned:p.callbackAt,saved:new Date().toLocaleString('ru-RU',{timeZone:'Europe/Minsk'})});
+ }
+ x.callback_at=p.callbackAt;
+ }else return reply(400);
+ const next=await seal(copy);
+ if(original!==localStorage.getItem(store))return reply(409);
+ localStorage.setItem(store,next);original=next;items=copy;
+ return reply(a==='add_contact'?201:200,{card_saved:true,deletedId:p.contactId});
+ }finally{busy=false}
+};
+})();
+</script><header class="gvs-header">
+  <h1 class="gvs-eyebrow">ГранВелСтрой · Реестр <small>P02 · Тест</small></h1>
+</header>
+<div role="tablist" aria-label="Разделы">
+  <button type="button" role="tab" id="create-tab" aria-selected="true" aria-controls="create-panel">Новый контакт</button>
+  <button type="button" role="tab" id="list-tab" aria-selected="false" aria-controls="list-panel" tabindex="-1">Контакты</button>
+</div>
+<section class="gvs-panel" role="tabpanel" id="create-panel" aria-labelledby="create-tab">
+
+  <h2 id="new-contact-title">Готовый пример · отметьте проверку и сохраните</h2>
+
+  <p><label>ФИО<br><input autocomplete="off" autocorrect="off" id="contact-name" type="text"></label></p>
+
+  <p><label>Телефон<br><input autocomplete="off" id="contact-phone" type="tel"></label></p>
+
+
+  <div class="pair" id="new-team"><label>Тип<select id="new-kind"><option value="">Выберите</option><option value="worker">Рабочий</option><option value="crew">Бригада</option></select></label>
+    <label hidden id="new-count-row">Человек<input id="new-count" type="number" min="1" max="9999" step="1" inputmode="numeric" disabled></label></div>
+    <label>Занятость<select id="new-state"><option value="unknown">Уточнить</option><option value="free">Свободен</option><option value="busy">Занят</option></select></label>
+    <p><label>Специальность<br><input id="new-trade" maxlength="60" placeholder="Сварщик"></label></p>
+    <p id="new-date-row" hidden><label>Дата освобождения<br><input type="date" id="new-date" disabled min="2000-01-01" max="2099-12-31"></label></p>
+    <div class="pair"><label>Условие<select id="new-unit"><option value="">Без ставки</option><option value="hour">За час</option><option value="shift">За смену</option><option value="m2">За м²</option><option value="deal">Договорная</option></select></label>
+    <label>Ставка, BYN<input id="new-rate" type="text" inputmode="decimal" maxlength="10" placeholder="0,00" disabled></label></div>
+<label>Источник<input id="source" maxlength="100"></label>
+<label>Цель<input id="purpose" maxlength="100"></label>
+<label>Основание хранения<input id="basis" maxlength="100"></label>
+<label><input id="confirmed" type="checkbox" style="width:auto"> Это вымышленная карточка</label>
+  <button id="save-contact"  type="button" disabled>Сохранить контакт</button>
+
+  <p id="save-result" role="status"></p>
+
+</section>
+<script>
+
+const tg = {initData:"local",ready(){}};
+const validContact=(n,p)=>!!n&&n.length<=80&&/^[+0-9 ()-]{7,40}$/.test(p);
+
+tg?.ready();
+
+function accessError(code) {
+  if (code === 401) return 'Откройте базу заново.';
+  if (code === 403) return 'Нет доступа.';
+  return '';
+}
+const cardInput = (p,key) => document.getElementById(p+'-'+key);
+function fillCard(p,c={}) {
+  const field = k => cardInput(p,k);
+  field('kind').value=c.person_kind || '';
+  field('count').value=c.headcount ?? '';
+  field('state').value=c.work_status || 'unknown';
+  field('rate').value=c.rate_byn ?? '';
+  field('unit').value=c.rate_unit || '';
+  let crewDraft='', previousKind='';
+  field('kind').onchange=()=>{
+    const k=field('kind').value;
+    if(p==='new'){
+      if(previousKind==='crew' && k!=='crew') crewDraft=field('count').value;
+      if(previousKind!=='crew' && k==='crew') field('count').value=crewDraft;
+      previousKind=k;
+      document.getElementById('new-count-row').hidden=k!=='crew';
+      document.getElementById('new-team').classList.toggle('crew',k==='crew');
+    }
+    field('count').disabled=k!=='crew';
+    if(k!=='crew') field('count').value=k==='worker'?'1':'';
+  };
+  field('unit').onchange=()=>{
+    field('rate').disabled=['','deal'].includes(field('unit').value);
+    if(field('rate').disabled) field('rate').value='';
+  };
+  if(p==='new') field('kind').oninput=field('kind').onchange;
+  field('kind').onchange();
+  field('unit').onchange();
+}
+function syncNewDate() {
+  const busy = cardInput('new','state').value === 'busy';
+  document.getElementById('new-date-row').hidden = !busy;
+  cardInput('new','date').disabled = !busy;
+}
+cardInput("new","state").addEventListener("input",syncNewDate);
+cardInput('new','state').addEventListener('change',syncNewDate);
+window.addEventListener('pageshow',syncNewDate);
+fillCard('new');
+syncNewDate();
+function profileFields(prefix) {
+  const f=k=>cardInput(prefix,k);
+  const person_kind=f('kind').value, headcount=Number(f('count').value);
+  const work_status=f('state').value, rate_unit=f('unit').value||null;
+  const rate_byn=f('rate').value.trim().replace(',','.')||null;
+  if (!person_kind || !headcount || !f('count').validity.valid) return null;
+  if(!f('rate').disabled && (!/^(?:0|[1-9]\d{0,6})(?:[.]\d{1,2})?$/.test(rate_byn||'') || Number(rate_byn)<=0)) return null;
+  const card={person_kind,headcount,work_status,rate_unit,rate_byn};
+  const trade = document.getElementById(prefix+'-trade').value.trim() || null;
+  const date = document.getElementById(prefix+'-date');
+  if (!date.validity.valid || (trade && !/^[\p{L}][\p{L} -]{0,59}$/u.test(trade))) return null;
+  return { card, trade, available_from: date.value || null };
+}
+const invalidProfile = 'Выбери тип, укажи 1–9999 человек. Проверь дату, специальность и ставку (от 0,01 до 9 999 999,99 BYN).';
+const saveButton = document.querySelector('#save-contact');
+
+document.querySelector('#create-panel').addEventListener('input',()=>{if(tg?.initData) saveResult.textContent='Изменения не сохранены.'});
+const saveResult = document.querySelector('#save-result');
+
+saveButton.disabled = !tg?.initData;
+if (saveButton.disabled) saveResult.textContent = 'Открой локальную базу.';
+
+saveButton.onclick = async () => {
+
+  const fullName = document.querySelector('#contact-name').value.trim();
+
+  const phone = document.querySelector('#contact-phone').value.replace(/[\s()-]/g, '');
+
+  if (!validContact(fullName, phone)) {
+
+    saveResult.textContent = 'Проверь имя и номер.';
+
+    return;
+
+  }
+
+  if (!tg?.initData) return;
+  cardInput('new','kind').onchange();
+  syncNewDate();
+  const fields = profileFields('new');
+  if (!fields) { saveResult.textContent = invalidProfile; return; }
+  if (fields.card.work_status === 'free') {
+    fields.available_from = new Intl.DateTimeFormat('sv-SE', {
+      timeZone:'Europe/Minsk',year:'numeric',month:'2-digit',day:'2-digit'
+    }).format(new Date());
+  } else if (fields.card.work_status !== 'busy') {
+    delete fields.available_from;
+  }
+  const meta=Object.fromEntries(['source','purpose','basis'].map(k=>[k,document.getElementById(k).value.trim()]));
+  if(fullName!=='Synthetic 01'||phone!=='+12025550173'||meta.source!=='fixture'||meta.purpose!=='test'||meta.basis!=='dummy'||(fields.trade&&fields.trade!=='Штукатур')){saveResult.textContent='Только тестовая карточка P02.';return}
+  if(!document.getElementById('confirmed').checked||Object.values(meta).some(x=>x.length<2)){saveResult.textContent='Укажи источник, цель и подтверди основание.';return}
+  if(fields.card.work_status!=='unknown'&&!confirm('Занятость проверена сегодня? Через 7 дней потребуется уточнение.'))return;
+  Object.assign(fields,meta,{confirmed:true,verified:fields.card.work_status!=='unknown'});
+  saveButton.disabled = true;
+  document.querySelector('#create-panel').inert=true;
+
+  saveResult.textContent = 'Сохраняем…';
+
+  try {
+
+    const response = await localRequest( {
+
+      method: 'POST',
+
+      headers:{'x-region':'eu-west-1','Content-Type': 'application/json' },
+
+      body: JSON.stringify({ initData: tg.initData, action: 'add_contact', fullName, phone, ...fields })
+
+    });
+
+    if (response.status === 201) document.querySelector('#stale').hidden=false;
+    if (response.status === 201 && !(await response.json()).card_saved) {
+      saveResult.textContent = 'Контакт создан. Сохранение новых полей не подтверждено. Проверь карточку.';
+      return;
+    }
+    saveResult.textContent = response.status === 201 ? 'Контакт сохранён.'
+
+      : response.status === 409 ? 'Такой номер уже есть. Дубль не создан.'
+
+      : accessError(response.status) || 'Контакт не сохранён. Код: ' + response.status;
+
+    if (response.status === 201) {
+      document.getElementById('confirmed').checked=false; for(const k in meta) document.getElementById(k).value='';
+      fillCard('new');
+      syncNewDate();
+      document.querySelector('#new-date').value = '';
+      document.querySelector('#new-trade').value = '';
+      document.querySelector('#contact-name').value = '';
+      document.querySelector('#contact-phone').value = '';example();
+    }
+
+  } catch {
+
+    saveResult.textContent = 'Не удалось получить ответ от сервера.';
+
+  } finally {
+
+    saveButton.disabled = false;
+    document.querySelector('#create-panel').inert=false;
+
+  }
+
+};
+</script>
+<section class="gvs-panel" role="tabpanel" id="list-panel" aria-labelledby="contacts-title" hidden>
+  <div class="list-heading">
+  <h2 id="contacts-title">Контакты</h2>
+
+  <button id="load-contacts" type="button">Обновить</button></div>
+  <small id="stale" hidden>Добавлен контакт. Обнови список после сохранения открытой карточки.</small>
+
+  <details id="agenda" hidden><summary id="agenda-title">Перезвоны</summary>
+    <small>Все контакты, без фильтров · Минск. Напоминание не закрывает задачу.</small>
+    <strong>Просроченные и на текущую минуту</strong><div id="late"></div>
+    <strong>Предстоящие</strong><div id="soon"></div>
+  </details>
+  <p><label>Поиск по ФИО или телефону<br>
+
+    <input id="contact-search" type="search">
+
+  </label></p>
+
+  <p><label>Сортировка<select id="order">
+    <option value="name">Имя · А → Я</option>
+    <option value="date">Дата доступности ↑</option>
+    <option value="size">Сначала больше людей</option>
+    <option value="small">Сначала меньше людей</option>
+  </select></label></p>
+  <details><summary id="filter-label">Фильтры</summary>
+  <fieldset id="crew" hidden>
+    <legend>Подбор исполнителей</legend>
+    <label>Специальность<br><select id="trade" style="font-size:16px;max-width:100%"></select></label>
+    <div class="pair"><label>Тип<select id="kind-filter"><option value="">Все</option><option value="worker">Рабочий</option><option value="crew">Бригада</option></select></label>
+    <label>Занятость<select id="state-filter"><option value="">Все</option><option value="unknown">Уточнить</option><option value="free">Свободен</option><option value="busy">Занят</option></select></label></div>
+    <label>Минимум человек<input id="minimum" type="number" min="1" max="9999" step="1" placeholder="Любое число" inputmode="numeric"></label>
+    <p><label>Начало работ<br><input type="date" id="needed"></label></p>
+    <small>На дату показаны только свободные с подтверждённой датой не позже выбранной. Для остальных очистите дату.</small>
+  </fieldset></details>
+  <button type="button" id="reset-search" hidden>Сбросить поиск и фильтры</button>
+  <p id="list-status" role="status"></p>
+  <div role="status" id="erase-result"></div>
+
+  <ul id="contacts-list"></ul>
+
+  <form id="call-card" novalidate hidden>
+    <h3 id="call-name"></h3>
+    
+    <p id="call-phone"></p>
+    <div id="tools">
+      <a id="dial">Позвонить</a> <button id="copy-number" type="button">Копировать номер</button>
+      <small id="copied" role="status"></small>
+      <small id="plan"></small>
+      <button type="button" id="finish">Завершить перезвон</button>
+      <small id="latest"></small>
+      <details id="history"><summary>История разговоров</summary>
+        <small>Время сохранения по Минску. Только вручную сохранённые итоги.</small>
+        <div id="events" role="status"></div>
+      </details>
+      <button type="button" id="jump">К итогу и переносу</button>
+    </div>
+    <fieldset id="profile">
+    <legend>Данные исполнителя</legend>
+    <div class="pair"><label>Тип<select id="edit-kind"><option value="">Выберите</option><option value="worker">Рабочий</option><option value="crew">Бригада</option></select></label>
+    <label>Человек<input id="edit-count" type="number" min="1" max="9999" step="1" inputmode="numeric" disabled></label></div>
+    <label>Занятость<select id="edit-state"><option value="unknown">Уточнить</option><option value="free">Свободен</option><option value="busy">Занят</option></select></label>
+    <p><label>Специальность<br><input id="edit-trade" maxlength="60" placeholder="Сварщик"></label></p>
+    <p><label>Дата освобождения<br><input type="date" id="edit-date" min="2000-01-01" max="2099-12-31"></label></p>
+    <small>«Свободен» означает подтверждённую готовность с указанного дня включительно. Для занятых дата ориентировочная. Статус меняется вручную. Без даты карточка не участвует в подборе на день.</small>
+    <div class="pair"><label>Условие<select id="edit-unit"><option value="">Без ставки</option><option value="hour">За час</option><option value="shift">За смену</option><option value="m2">За м²</option><option value="deal">Договорная</option></select></label>
+    <label>Ставка, BYN<input id="edit-rate" type="text" inputmode="decimal" maxlength="10" placeholder="0,00" disabled></label></div>
+    <small>Ставка за работу всего состава. Без пересчёта на человека.</small>
+    <button type="button" id="update">Сохранить карточку</button>
+    <p role="status" id="updated"></p>
+    </fieldset>
+    <fieldset id="call-draft" hidden>
+      <legend>После звонка</legend>
+      <p>Разбор на устройстве. Изменения сохраняются двумя отдельными кнопками.</p>
+      <label>Заметка после звонка<br><textarea spellcheck="false" autocorrect="off" id="draft-input" rows="6" spellcheck="false" autocomplete="off" maxlength="2000" placeholder="Занят до пятницы. Перезвонить завтра в 10:00"></textarea></label>
+      <p><button id="draft-prepare" type="button">Подготовить черновик</button></p>
+      <div id="draft-result" role="status" style="white-space:pre-line"></div>
+      <label id="time-choice" hidden><input type="checkbox" id="apply-time"> Перенести предложенное время звонка в форму</label>
+      <button id="draft-use" type="button" hidden>Заполнить без сохранения</button>
+      <div id="draft-progress" role="status" style="white-space:pre-line"></div>
+    </fieldset>
+    
+    <p><label>Итог нового разговора<br><textarea spellcheck="false" autocorrect="off" id="call-note" spellcheck="false" rows="4" maxlength="2000"></textarea></label></p>
+    <p><label>Когда перезвонить (время Минска)<br><input id="call-at" type="datetime-local"></label></p>
+    <small>Оставь итог пустым, чтобы изменить только время. С прежней датой перезвон останется в списке. Для завершения очисти дату.</small>
+    <button type="button" id="move">Сохранить только время</button>
+    <button id="call-save" type="submit">Сохранить звонок</button>
+    <button id="call-close" type="button">Закрыть</button>
+    <p id="call-status" role="status"></p>
+    <button id="erase" type="button" style="background:white;border:1px solid #b42318;color:#a61b13">Удалить контакт</button>
+  </form>
+  <dialog id="erase-dialog" aria-labelledby="erase-title" style="width:min(90vw,360px);box-sizing:border-box;border:0;border-radius:16px;padding:20px;color:#172c44">
+    <strong id="erase-title">Удалить контакт навсегда?</strong>
+    <p id="erase-target" style="white-space:pre-line;overflow-wrap:anywhere"></p>
+    <p>История разговоров и черновики этой карточки исчезнут. Запланированные перезвоны отменятся. Уже отправленное уведомление отозвать нельзя.</p>
+    <p role="alert" id="erase-error"></p>
+    <button type="button" id="erase-cancel" autofocus>Отмена</button>
+    <button type="button" id="erase-yes" style="background:#ac2016;color:white;margin-top:10px">Удалить навсегда</button>
+  </dialog>
+
+
+</section>
+
+<script>
+
+{
+
+  const load = document.querySelector('#load-contacts');
+
+  const search = document.querySelector('#contact-search');
+
+  const list = document.querySelector('#contacts-list');
+
+  const status = document.querySelector('#list-status');
+
+  const byId = id => document.getElementById(id);
+  const card = byId('call-card');
+  const note = byId('call-note');
+  const date = byId('call-at');
+  const save = byId('call-save');
+  const close = byId('call-close');
+  const callStatus = byId('call-status');
+  let active = null;
+  let saving = false;
+
+  const draftPane = byId('call-draft');
+  const draftInput = byId('draft-input');
+  const draftPrepare = byId('draft-prepare');
+  const draftUse = byId('draft-use');
+  const draftResult = byId('draft-result');
+  let suggestion = null;
+
+  function legacyCall(raw, now = new Date()) {
+    const text = raw.trim();
+    const markers = [...text.matchAll(/(?:^|[\s.!?;,])(перезвонить|позвонить|набрать)(?=\s)/gi)];
+    if (!markers.length) return { note: text, at: '', uncertain: false };
+    const uncertain = { note: text, at: '', uncertain: true };
+    if (markers.length !== 1) return uncertain;
+    const marker = markers[0];
+    const prefix = text.slice(0, marker.index + (/[.!?]/.test(marker[0][0]) ? 1 : 0)).trim();
+    if (/(?:^|\s)(?:не|не нужно|не надо|нельзя|не стоит|без необходимости)$/i.test(prefix)) return uncertain;
+    const tail = text.slice(marker.index + marker[0].length).trim().toLowerCase();
+    const hit = /^(.+?)\s+(?:(?:в\s+)(\d{1,2})(?::(\d{2}))?|(\d{1,2}):(\d{2}))\s*[.!]?$/i.exec(tail);
+    if (!hit) return uncertain;
+    const [, wording, hourWithV, minuteWithV, bareHour, bareMinute] = hit;
+    const hour = Number(hourWithV ?? bareHour);
+    const minute = Number(minuteWithV ?? bareMinute ?? 0);
+    if (hour > 23 || minute > 59) return uncertain;
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Europe/Minsk', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    }).formatToParts(now).map(p => [p.type, p.value]));
+    const today = Date.UTC(+parts.year, +parts.month - 1, +parts.day);
+    const days = { сегодня: 0, завтра: 1, послезавтра: 2 };
+    const weekdays = { воскресенье: 0, понедельник: 1, вторник: 2, среду: 3, четверг: 4, пятницу: 5, субботу: 6 };
+    const dayWords = { один: 1, два: 2, три: 3, четыре: 4, пять: 5, шесть: 6, семь: 7 };
+    const weekday = wording.replace(/^в(?:о)?\s+/, '');
+    const offset = /^через\s+(?:(\d{1,2}|один|два|три|четыре|пять|шесть|семь)\s+)?(?:день|дня|дней)$/.exec(wording);
+    const fixed = /^(\d{1,2})\.(\d{1,2})(?:\.(20\d{2}))?$/.exec(wording);
+    let target;
+    if (Object.hasOwn(days, wording)) {
+      target = new Date(today + days[wording] * 86400000);
+    } else if (Object.hasOwn(weekdays, weekday)) {
+      const jump = (weekdays[weekday] - new Date(today).getUTCDay() + 7) % 7;
+      target = new Date(today + jump * 86400000);
+    } else if (offset) {
+      const count = offset[1] == null && wording === 'через день' ? 1 : (dayWords[offset[1]] ?? Number(offset[1]));
+      if (!Number.isInteger(count) || count < 1 || count > 30) return uncertain;
+      target = new Date(today + count * 86400000);
+    } else if (fixed) {
+      const [, dd, mm, yyyy] = fixed;
+      const year = +(yyyy ?? parts.year);
+      target = new Date(Date.UTC(year, +mm - 1, +dd));
+      if (target.getUTCFullYear() !== year || target.getUTCMonth() !== +mm - 1 || target.getUTCDate() !== +dd) return uncertain;
+    } else return uncertain;
+    const pad = n => String(n).padStart(2, '0');
+    const at = target.toISOString().slice(0, 10) + 'T' + pad(hour) + ':' + pad(minute);
+    if (at <= parts.year + '-' + parts.month + '-' + parts.day + 'T' + parts.hour + ':' + parts.minute) return uncertain;
+    return { note: prefix.replace(/[,;]+$/, ''), at, uncertain: false };
+  }
+
+function minsk(now) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+    timeZone:'Europe/Minsk',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+  }).formatToParts(now).map(p=>[p.type,p.value]));
+  return parts.year+'-'+parts.month+'-'+parts.day+'T'+parts.hour+':'+parts.minute;
+}
+function draftDay(value, now) {
+  const today=minsk(now).slice(0,10), start=Date.parse(today);
+  const iso=ms=>new Date(ms).toISOString().slice(0,10);
+  const relative=['сегодня','завтра','послезавтра'].indexOf(value);
+  if(relative>=0) return iso(start+relative*86400000);
+  const months='января февраля марта апреля мая июня июля августа сентября октября ноября декабря'.split(' ');
+  const words=/^(\d{1,2}) ([а-я]+)(?: (20\d{2})(?: года)?)?$/.exec(value);
+  const fixed=/^(\d{1,2})\.(\d{1,2})(?:\.(20\d{2}))?$/.exec(value);
+  const hit=words||fixed;
+  if(!hit) return '';
+  const month=words?months.indexOf(hit[2])+1:Number(hit[2]), day=Number(hit[1]);
+  let year=Number(hit[3]||today.slice(0,4));
+  if(!hit[3] && month<Number(today.slice(5,7))) year++;
+  const ms=Date.UTC(year,month-1,day);
+  if(year>2099 || ms<start || (!hit[3] && ms-start>90*86400000) ||
+      new Date(ms).getUTCMonth()!==month-1 || day<1 || month<1 || month>12) return '';
+  return iso(ms);
+}
+function buildCallDraft(raw, now=new Date()) {
+  const text=raw.trim();
+  const out={note:text,at:'',fields:{},warnings:[]};
+  const warn=t=>{if(!out.warnings.includes(t)) out.warnings.push(t)};
+  const uncertain=/(?:^|[^а-яё])(?:не|нет|либо|или|около|примерно|возможно|наверное|кажется|может|если|пока|вроде|отмена|ориентировочно|нельзя|без|уточнить|нужно|нужны|ищу|ищем|от|до)(?![а-яё])|\?/iu;
+  const norm=s=>s.toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim();
+  const timeMarks=[...text.matchAll(/(?:^|[\s.!?;,])(перезвонить|позвонить|набрать)(?=\s|$)/gi)];
+  let info=text;
+  if(timeMarks.length){
+    const mark=timeMarks[0], start=mark.index+mark[0].length;
+    const prefix=text.slice(0,start-mark[1].length).trim().replace(/[,;]+$/,'');
+    const call=norm(text.slice(start)).replace(/[.!]$/,'');
+    info=prefix;
+    const hit=/^(.+?) (?:в )?(\d{1,2}):(\d{2})$/.exec(call);
+    if(timeMarks.length===1 && hit && !uncertain.test(call) &&
+        !uncertain.test(prefix.split(/[.;!\n]/).pop()) && !/(?:не|нельзя|передумал|отменить|не надо|не нужно)[ ,:—-]*$/i.test(prefix) && +hit[2]<24 && +hit[3]<60){
+      const day=draftDay(hit[1],now);
+      const at=day+'T'+hit[2].padStart(2,'0')+':'+hit[3];
+      if(day && at>minsk(now)) out.at=at;
+      else if(/^(?:через (?:день|(?:\d{1,2}|один|два|три|четыре|пять|шесть|семь) (?:день|дня|дней))|(?:во? )?(?:понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье))$/.test(hit[1])){
+        out.at=legacyCall('Перезвонить '+call,now).at;
+      }
+    }
+    if(out.at) out.note=prefix;
+    else warn('Звонок неясен. Укажи будущую дату и точное время ЧЧ:ММ вручную.');
+  }
+  const jobs=[
+    [/^штукатур(?:ы|ов|а)?$/,'Штукатур'],[/^сварщик(?:и|ов|а)?$/,'Сварщик'],
+    [/^маляр(?:ы|ов|а)?$/,'Маляр'],[/^плиточник(?:и|ов|а)?$/,'Плиточник'],
+    [/^каменщик(?:и|ов|а)?$/,'Каменщик'],[/^электрик(?:и|ов|а)?$/,'Электрик'],
+    [/^плотник(?:и|ов|а)?$/,'Плотник'],[/^монтажник(?:и|ов|а)?$/,'Монтажник'],
+    [/^сантехник(?:и|ов|а)?$/,'Сантехник'],[/^бетонщик(?:и|ов|а)?$/,'Бетонщик']
+  ];
+  const job=s=>jobs.find(([re])=>re.test(s))?.[1];
+  const pieces=info.replace(/(руб|р)\.\s+(?=за\s)/gi,'$1 ').split(/(?:[;\n!]|,(?!\d)|\.(?!\d))+/).map(norm).filter(Boolean);
+  const candidates={};
+  function offer(key,v){(candidates[key]??=[]).push(v)}
+  let blocked=false;
+  for(const part of pieces){
+    if(uncertain.test(part)){blocked=true;continue}
+    let m=/^бригада(?: из)? ([1-9]\d{0,3}) (.+)$/.exec(part);
+    if(m && (job(m[2])||/^(?:человек|человека|чел|рабочих)$/.test(m[2]))){
+      offer('team',{kind:'crew',count:m[1]});
+      if(job(m[2])) offer('job',{trade:job(m[2])});
+      continue;
+    }
+    m=/^рабочий(?:[ :—-]+(.+))?$/.exec(part);
+    if(m && (!m[1]||job(m[1]))){
+      offer('team',{kind:'worker',count:'1'});
+      if(m[1]) offer('job',{trade:job(m[1])});
+      continue;
+    }
+    if(job(part)){offer('job',{trade:job(part)});continue}
+    m=/^(?:ставка )?([1-9]\d{0,6}|0)(?:[.,](\d{1,2}))? *(?:рублей|рубля|рубль|руб|р|byn|белорусских рублей) *(?:за |\/ *)(час|смену|м²|м2|кв м)$/.exec(part);
+    if(m && Number(m[1]+'.'+(m[2]||'0'))>0){
+      offer('price',{unit:m[3]==='час'?'hour':m[3]==='смену'?'shift':'m2',rate:m[1]+(m[2]?'.'+m[2]:'')});continue;
+    }
+    if(/^(?:(?:ставка|цена|оплата) )?договорная$/.test(part)){offer('price',{unit:'deal',rate:''});continue}
+    m=/^(свободен|свободна|свободны|освободится|освободятся)(?: (?:с )?(.+))?$/.exec(part);
+    if(m && m[2]){
+      const date=draftDay(m[2],now);
+      if(date) offer('availability',{state:'free',date});
+      else {blocked=true;warn('Проверь дату освобождения и год.')}
+      continue;
+    }
+    if(/^(занят|занята|заняты)$/.test(part)){offer('availability',{state:'busy'});continue}
+    if(/^(свободен|свободна|свободны)$/.test(part)){warn('Нет даты начала. Подтверди доступность вручную.');continue}
+    blocked=true;
+  }
+  if(blocked||Object.values(candidates).some(a=>a.length!==1)){
+    warn('Есть неясные или повторные данные. Карточка без изменений. Исправь заметку или заполни поля вручную.');
+  }else for(const a of Object.values(candidates)) Object.assign(out.fields,a[0]);
+  return out;
+}
+
+  const applyTime=byId('apply-time'), timeLabel=byId('time-choice');
+  const report=byId('draft-progress');
+  const pending={};
+  function progress(key,value) {
+    if(!pending[key]) return;
+    pending[key]=value;
+    report.textContent=Object.entries(pending).map(([k,v])=>(k==='profile'?'Карточка — ':'Звонок — ')+v).join('\n');
+  }
+  function clearDraft(){
+    suggestion=null;
+    draftUse.hidden=timeLabel.hidden=true;
+    applyTime.checked=false;
+    draftResult.textContent='';
+  }
+  function displayDay(s){return s.slice(0,10).split('-').reverse().join('.')}
+  function displayTime(s){return displayDay(s)+' в '+s.slice(11,16)}
+  const labels={kind:'Тип',count:'Человек',trade:'Специальность',state:'Статус',date:'Доступность',unit:'Единица',rate:'Сумма, BYN'};
+  const pretty=(key,v)=>{
+    if(!v) return 'не указано';
+    if(key==='date') return displayDay(v);
+    if(key==='rate') return v.replace('.',',');
+    const el=cardInput('edit',key);
+    return el.options?Array.from(el.options).find(o=>o.value===v)?.textContent||v:v;
+  };
+  const snapshot=()=>JSON.stringify([active?.id,note.value,date.value,...Object.keys(labels).map(k=>cardInput('edit',k).value)]);
+  draftInput.addEventListener('input',clearDraft);
+  draftPrepare.onclick=()=>{
+    if(saving||!validContact(active?.full_name,active?.phone))return;
+    clearDraft();
+    if(!draftInput.value.trim()){draftResult.textContent='Сначала введи заметку.';return}
+    suggestion=buildCallDraft(draftInput.value);
+    suggestion.snapshot=snapshot();
+    const {fields,at,warnings}=suggestion;
+    const lines=['Предпросмотр · ничего не сохранено'];
+    for(const [k,v] of Object.entries(fields)){
+      lines.push(labels[k]+' · '+pretty(k,cardInput('edit',k).value)+' → '+pretty(k,v));
+    }
+    if(Object.keys(fields).length && !fields.kind && !cardInput('edit','kind').value)
+      lines.push('Для старой карточки укажи тип и численность вручную.');
+    if(fields.rate) lines.push('Ставка за весь состав, в BYN.');
+    if(fields.state==='free') lines.push('Подтверди, что готовность с этой даты согласована.');
+    if(at) lines.push('Предложенный звонок · '+displayTime(at)+' (Минск)');
+    if(at||fields.date) lines.push('Без года берём ближайшую дату в пределах 90 дней. Проверь год.');
+    if(date.value) lines.push('Текущий звонок · '+displayTime(date.value)+'. Без выбора останется прежним.');
+    if(suggestion.note) lines.push('Добавить к итогу · '+suggestion.note);
+    lines.push(...warnings);
+    draftResult.textContent=lines.join('\n');
+    timeLabel.hidden=!at;
+    draftUse.hidden=false;
+  };
+  draftUse.onclick=()=>{
+    if(!suggestion||saving||!validContact(active?.full_name,active?.phone))return;
+    const {fields,at,snapshot:old}=suggestion;
+    if(snapshot()!==old){clearDraft();draftResult.textContent='Поля изменились. Подготовь черновик ещё раз.';return}
+    const useTime=applyTime.checked&&at;
+    if(fields.date && fields.date<minsk(new Date()).slice(0,10)){
+      clearDraft();draftResult.textContent='Дата прошла. Проверь заметку.';return;
+    }
+    if(useTime&&at<=minsk(new Date())){clearDraft();draftResult.textContent='Время прошло. Укажи новое.';return}
+    const append=suggestion.note;
+    const combined=[note.value,append].filter(Boolean).join('\n');
+    if(combined.length>2000){draftResult.textContent='Итог длиннее 2000 знаков. Сократи заметку. Ничего не изменено.';return}
+    const profile=Object.keys(fields).length>0;
+    if(!profile&&!append&&!useTime){draftResult.textContent='Отметь предложенный звонок или укажи время вручную.';return}
+    for(const [key,value] of Object.entries(fields)){
+      const el=cardInput('edit',key);
+      el.value=value;
+      if(key==='kind'||key==='unit') el.onchange();
+    }
+    if(append) note.value=combined;
+    if(useTime) date.value=at;
+    clearDraft();
+    draftInput.value='';
+    if(profile){
+      byId('updated').textContent='';
+      dirtyProfile=true;
+      pending.profile='проверь поля выше и нажми «Сохранить карточку».';
+      progress('profile',pending.profile);
+    }
+    if(append||useTime){
+      callStatus.textContent='';
+      dirtyCall=true;
+      pending.call='проверь итог и время ниже, затем нажми «Сохранить звонок».';
+      progress('call',pending.call);
+    }
+  };
+
+  function allowClose(){
+    return !active || !(draftInput.value.trim() || dirtyProfile || dirtyCall) ||
+      confirm('Закрыть карточку? Текст черновика и несохранённые изменения пропадут.');
+  }
+  let dirtyProfile=false,dirtyCall=false;
+  function openContact(contact) {
+    if(active===contact){card.scrollIntoView({block:'start'});return;}
+    if(saving || !allowClose()) return;
+    dirtyProfile=dirtyCall=false;
+    active = contact;
+    erased.textContent='';
+    byId('erase').hidden=!validContact(contact.full_name,contact.phone);
+    delete pending.call; delete pending.profile; report.textContent='';
+    const editable = validContact(contact.full_name, contact.phone);
+    byId('call-name').textContent = contact.full_name;
+    byId('call-phone').textContent = contact.phone;
+    note.value='';
+    attempt=null;epoch++;historyBox.open=false;events.replaceChildren();
+    byId('tools').hidden=!editable;
+    byId('copied').textContent='';
+    byId('dial').removeAttribute('href');
+    if(editable)byId('dial').hidden=true;
+    byId('jump').onclick=()=>date.scrollIntoView({block:'center'});
+    currentPlan();
+    date.value = contact.callback_at ?? '';
+    byId('profile').hidden = !editable;
+    byId('updated').textContent = '';
+    fillCard('edit',contact);
+    byId('edit-trade').value = contact.trade ?? '';
+    byId('edit-date').value = contact.available_from ?? '';
+    note.readOnly = date.readOnly = !editable;
+    save.hidden = !editable;
+    draftPane.hidden = !editable;
+    draftInput.value = "";
+    clearDraft();
+    callStatus.textContent = editable ? '' : 'Проверь номер.';
+    card.hidden = false;
+    card.scrollIntoView({block:'start'});
+  }
+
+  const dialog=byId('erase-dialog'), yes=byId('erase-yes'), cancelErase=byId('erase-cancel');
+  const eraseError=byId('erase-error'), erased=byId('erase-result');
+  let target=null;
+  byId('erase').onclick=()=>{
+    if(saving || !tg?.initData || !validContact(active?.full_name,active?.phone))return;
+    target=active;
+    byId('erase-target').textContent=target.full_name+'\n'+target.phone;
+    eraseError.textContent=erased.textContent='';
+    dialog.showModal();
+  };
+  dialog.oncancel=e=>{if(saving)e.preventDefault()};
+  cancelErase.onclick=()=>{if(!saving)dialog.close()};
+  yes.onclick=async()=>{
+    if(!dialog.open || saving || !target || active!==target || !tg?.initData)return;
+    const contactId=String(target.id);
+    saving=yes.disabled=cancelErase.disabled=true;
+    eraseError.textContent='Удаляем…';
+    try {
+      const res=await localRequest({
+        method:'POST',headers:{'x-region':'eu-west-1','Content-Type':'application/json'},signal:AbortSignal.timeout(15000),
+        body:JSON.stringify({initData:tg.initData,action:'delete_contact',confirmed:true,contactId,fullName:target.full_name,phone:target.phone})
+      });
+      const data=await res.json().catch(()=>null);
+      if(!res.ok || !data?.ok || data.deletedId!==contactId){
+        eraseError.textContent=accessError(res.status) || (res.status===409 ?
+          'Напоминание ещё обрабатывается. Повтори позже.' : 'Удаление не подтверждено. Закрой окно и обнови список.');
+        return;
+      }
+      contacts=contacts.filter(c=>String(c.id)!==contactId);
+      active=target=attempt=null;epoch++;historyBox.open=false;events.replaceChildren();
+      draftInput.value=note.value=date.value='';
+      card.hidden=true;dialog.close();
+      const selected=trade.value;
+      refreshTrades();
+      if(selected && !trade.value)trade.add(new Option(selected,selected,true,true));
+      renderContacts();renderAgenda();
+      erased.textContent='Контакт удалён.';
+      status.scrollIntoView({block:'center'});
+    } catch {
+      eraseError.textContent='Нет подтверждения. Закрой окно и обнови список.';
+    } finally {saving=yes.disabled=cancelErase.disabled=false}
+  };
+  close.onclick = () => {
+    if(saving || !allowClose()) return false;
+    card.hidden = true;
+    active = null;epoch++;historyBox.open=false;events.replaceChildren();
+  };
+
+  byId('profile').oninput=()=>{dirtyProfile=true;byId('updated').textContent='Изменения не сохранены.';progress('profile','есть несохранённые изменения.');
+  };
+  note.oninput=date.oninput=()=>{dirtyCall=true;callStatus.textContent='Изменения не сохранены.';progress('call','есть несохранённые изменения.');
+  };
+  byId('profile').onkeydown = event => {
+    if (event.key==='Enter' && event.target.tagName==='INPUT') event.preventDefault();
+  };
+  byId('update').onclick = async () => {
+    if (saving || !tg?.initData || !validContact(active?.full_name, active?.phone)) return;
+    const fields = profileFields('edit');
+    const msg = byId('updated');
+    if (!fields) { msg.textContent = invalidProfile; return; }
+    if(fields.card.work_status==='free'&&!fields.available_from){msg.textContent='Укажи дату готовности.';return}
+    fields.verified=fields.card.work_status!=='unknown';
+    if(fields.verified&&!confirm('Подтверждаешь актуальность занятости на сегодня?'))return;
+    const contact = active;
+    saving = save.disabled = load.disabled = close.disabled = byId('profile').disabled = true;
+    progress('profile','сохранение…');
+    msg.textContent = 'Сохраняем…';
+    try {
+      const response = await localRequest( {
+        method:'POST', headers:{'x-region':'eu-west-1','Content-Type':'application/json'},
+        body:JSON.stringify({initData:tg.initData, action:'update_crew',contactId:String(contact.id),...fields})
+      });
+      const data = await response.json();
+      if (!response.ok || !data.ok || !data.card_saved) {
+        msg.textContent = accessError(response.status) || 'Сохранение не подтверждено. Код ' + response.status;
+        return;
+      }
+      Object.assign(contact,fields.card,{trade:fields.trade,available_from:fields.available_from});
+      refreshTrades();
+      renderContacts();
+      dirtyProfile=false;
+      msg.textContent = 'Данные исполнителя сохранены.';
+    } catch { msg.textContent = 'Нет подтверждения. Проверь список.'; }
+    finally {
+      progress('profile',msg.textContent==='Данные исполнителя сохранены.'?'сохранена.':'нет подтверждения. Проверь список перед повтором.');
+      saving = save.disabled = load.disabled = close.disabled = byId('profile').disabled = false; }
+  };
+
+  const stamp=iso=>iso.slice(0,10).split('-').reverse().join('.')+' · '+iso.slice(11,16);
+  const historyBox=byId('history'), events=byId('events');
+  let attempt, epoch=0;
+  function renderAgenda(){
+    const now=minsk(new Date()), due=contacts.filter(c=>c.callback_at).sort((a,b)=>a.callback_at.localeCompare(b.callback_at));
+    byId('agenda').hidden=!loaded;
+    byId('agenda-title').textContent='Перезвоны · '+due.length;
+    for(const past of [true,false]){
+      const group=byId(past?'late':'soon');
+      group.replaceChildren();
+      for(const c of due.filter(c=>(c.callback_at<=now)===past)){
+        const b=document.createElement('button');
+        b.type='button';b.textContent=stamp(c.callback_at)+' · '+c.full_name+' · '+c.phone;
+        b.onclick=()=>openContact(c);group.append(b);
+      }
+      if(!group.childElementCount) group.textContent='Нет';
+    }
+  }
+  let agendaMinute='';
+  setInterval(()=>{
+    if(!loaded||document.hidden||!byId('agenda').open)return;
+    const now=minsk(new Date());
+    if(now!==agendaMinute){agendaMinute=now;renderAgenda()}
+  },5000);
+  byId('agenda').ontoggle=()=>{if(byId('agenda').open)renderAgenda()};
+  byId('copy-number').onclick=async()=>{
+    const who=active;
+    try{
+      throw Error();
+      if(active===who)byId('copied').textContent='Номер скопирован.';
+    }catch{
+      if(active===who)byId('copied').textContent='Выдели номер выше и скопируй вручную.';
+    }
+  };
+  async function showHistory(){
+    if(!historyBox.open || !active || !tg?.initData)return;
+    const seq=++epoch;
+    events.textContent='Загружаем…';
+    try{
+      const res=await localRequest({
+        method:'POST',headers:{'x-region':'eu-west-1','Content-Type':'application/json'},
+        body:JSON.stringify({initData:tg.initData,action:'call_history',contactId:String(active.id)})
+      });
+      const data=await res.json();
+      if(seq!==epoch)return;
+      if(!res.ok||!Array.isArray(data.history))throw Error();
+      events.textContent=data.history.length?'':'Разговоров пока нет.';
+      for(const item of data.history){
+        const row=document.createElement('p'),title=document.createElement('strong');
+        title.textContent=item.saved?'Сохранено '+item.saved:'Прежняя заметка · дата неизвестна';
+        row.append(title,document.createElement('br'),item.note);
+        if(item.planned)row.append(document.createElement('br'),'Тогда планировали на '+item.planned);
+        events.append(row);
+      }
+    }catch{if(seq===epoch)events.textContent='История недоступна. Открой её ещё раз.'}
+  }
+  historyBox.ontoggle=showHistory;
+  function currentPlan(){
+    byId('plan').textContent=active.callback_at?'Назначено на '+stamp(active.callback_at):'Перезвон не назначен';
+    byId('finish').hidden=!active.callback_at;
+    byId('latest').textContent=active.last_call_note?'Последний итог · '+active.last_call_note:'';
+  }
+  byId('move').onclick=()=>submitCall(false,true);
+  byId('finish').onclick=()=>submitCall(true);
+  card.onsubmit=event=>{
+    event.preventDefault();
+    if(event.submitter===save)submitCall(false);
+  };
+  async function submitCall(finish,timeOnly=false){
+
+    if (saving || !validContact(active?.full_name, active?.phone)) return;
+    if (!tg?.initData) {
+      callStatus.textContent = 'Открой локальную базу.';
+      return;
+    }
+    const contact = active;
+    if(finish && (!contact.callback_at||date.value!==contact.callback_at)){
+      callStatus.textContent='Сначала проверь изменённое время в форме.';return;
+    }
+    const callNote = finish||timeOnly?'':note.value.trim();
+    if(!date.reportValidity()) return;
+    if(date.value && date.value!==active.callback_at && date.value<=minsk(new Date())){
+      callStatus.textContent='Укажи время в будущем по Минску.';return;
+    }
+    const callbackAt = finish?null:(date.value || null);
+    const changed=callbackAt!==(contact.callback_at||null);
+    if(!callNote&&!changed){callStatus.textContent='Заполни итог или измени время.';return}
+    if(!callbackAt && !callNote && !contact.callback_at)return;
+    if(changed && contact.callback_at && !confirm((callbackAt?'Перенести на '+stamp(callbackAt):'Завершить перезвон')+' вместо '+stamp(contact.callback_at)+'?'+(finish?' Новый итог не запишется.':'')))return;
+    const action=callNote?'record_call':'schedule_callback';
+    const signature=JSON.stringify([action,callNote,callbackAt]);
+    if(attempt?.signature!==signature)attempt={signature,id:crypto.randomUUID()};
+    byId('move').disabled=byId('finish').disabled=true;
+    saving = true;
+    save.disabled = close.disabled = load.disabled = note.disabled = date.disabled = true;
+    progress('call','сохранение…');
+    callStatus.textContent = 'Сохраняем…';
+    try {
+      const res = await localRequest( {
+        method: 'POST',
+        headers:{'x-region':'eu-west-1','Content-Type': 'application/json' },
+        body: JSON.stringify({ initData: tg.initData, action, contactId:String(contact.id),callNote,callbackAt,expectedAt:contact.callback_at??null,expectedNote:contact.last_call_note??null,requestId:attempt.id })
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        callStatus.textContent = res.status===409?'Данные изменились. Проверь список перед повтором.':accessError(res.status) || 'Не удалось сохранить. Код: ' + res.status;
+        return;
+      }
+      if(callNote){contact.last_call_note=callNote;note.value='';}
+      attempt=null;date.value=callbackAt||'';
+      contact.callback_at = callbackAt;
+      currentPlan();renderAgenda();if(callNote)showHistory();
+      callStatus.textContent = callNote?'Сохранено.':(!callbackAt?'Перезвон завершён.':'Время обновлено без записи разговора.')+(note.value.trim()?' Итог не сохранён.':'');
+    } catch {
+      callStatus.textContent = 'Не удалось получить ответ от сервера.';
+    } finally {
+      byId('move').disabled=byId('finish').disabled=false;
+      if(!attempt)dirtyCall=Boolean(note.value.trim());
+      progress('call',!attempt?(dirtyCall?'итог ещё не сохранён.':callStatus.textContent==='Сохранено.'?'сохранён.':callStatus.textContent):'нет подтверждения. Проверь карточку перед повтором.');
+      saving = false;
+      save.disabled = close.disabled = load.disabled = note.disabled = date.disabled = false;
+    }
+  };
+
+  let contacts = [];
+
+  let loaded = false;
+
+  const trade = byId('trade');
+  const needed = byId('needed');
+  trade.onchange = needed.oninput = renderContacts;
+  function refreshTrades() {
+      const previous = trade.value;
+      const trades = [...new Set(contacts.map(c => c.trade).filter(Boolean))].sort();
+      trade.replaceChildren(new Option('Все', ''), ...trades.map(t => new Option(t,t)));
+      if (trades.includes(previous)) trade.value = previous;
+  }
+  const kindFilter=byId('kind-filter'), stateFilter=byId('state-filter'), minimum=byId('minimum');
+  kindFilter.onchange=stateFilter.onchange=minimum.oninput=renderContacts;
+  byId('reset-search').onclick=()=>{
+    kindFilter.value=stateFilter.value=minimum.value=search.value=needed.value=trade.value='';
+    renderContacts();
+  };
+  function available(c) {
+    if(kindFilter.value && c.person_kind!==kindFilter.value) return false;
+    if(stateFilter.value && (c.work_status||'unknown')!==stateFilter.value) return false;
+    if(!minimum.validity.valid || (minimum.value && !(c.headcount>=Number(minimum.value)))) return false;
+    if (trade.value && c.trade !== trade.value) return false;
+    if (!needed.validity.valid) return false;
+    if (!needed.value) return true;
+    if (c.work_status!=='free' || !c.headcount) return false;
+    const d = c.available_from;
+    return /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d)) &&
+      new Date(d).toISOString().slice(0,10) === d && d <= needed.value;
+  }
+
+  const order=byId('order'), names=new Intl.Collator('ru',{numeric:true,sensitivity:'base'});
+  order.onchange=renderContacts;
+  function compare(a,b){
+    const key=order.value;
+    const value=c=>key==='date'?c.available_from:key==='name'?c.full_name:Number(c.headcount);
+    const x=value(a),y=value(b);
+    if(Boolean(x)!==Boolean(y)) return x?-1:1;
+    const diff=!x?0:key==='date'?x.localeCompare(y):key==='name'?0:key==='size'?y-x:x-y;
+    return diff || names.compare(a.full_name||'',b.full_name||'');
+  }
+  function renderContacts() {
+    const n=[trade,kindFilter,stateFilter,minimum,needed].filter(el=>el.value).length;
+    byId('filter-label').textContent=n?'Фильтры · '+n:'Фильтры';
+    byId('reset-search').hidden=!n&&!search.value;
+
+    if (!loaded) return;
+
+    const query = search.value.trim().toLowerCase();
+
+    const digits = /^[+\d\s()-]+$/.test(query) ? query.replace(/\D/g, '') : '';
+
+    const matches = contacts.filter(available).filter(c => !query ||
+
+      c.full_name.toLowerCase().includes(query) ||
+
+      (digits && c.phone.replace(/\D/g, '').includes(digits)));
+
+    list.replaceChildren();
+
+    matches.sort(compare);
+    for (const c of matches) {
+
+      const item = document.createElement('li');
+
+      const button = document.createElement('button');
+      button.type = 'button';
+      const kind=({worker:'Рабочий',crew:'Бригада'})[c.person_kind]||'Тип не указан';
+      const state=({free:'Свободен',busy:'Занят'})[c.work_status]||'Уточнить';
+      const unit=({hour:'час',shift:'смену',m2:'м²'})[c.rate_unit];
+      const price=unit?String(c.rate_byn).replace('.',',')+' BYN за '+unit:c.rate_unit==='deal'?'Договорная':'Без ставки';
+      const day=c.available_from?.split('-').reverse().join('.');
+      button.textContent=[c.trade||'Без специальности',kind,c.headcount?c.headcount+' чел.':'Состав неизвестен'].join(' · ');
+      const line=(tag,text)=>{const el=document.createElement(tag); el.textContent=text; button.append(el);};
+      line('strong',state+(day?(c.work_status==='free'?' с ':' · ориентир ')+day:' · дата неизвестна'));
+      line('span',price);
+      line('span',c.full_name+' · '+c.phone);
+      button.classList.toggle('ready',Boolean(day && c.work_status==='free'));
+      button.onclick = () => openContact(c);
+      item.append(button);
+
+      list.append(item);
+
+    }
+
+    if(!minimum.validity.valid){status.textContent='Укажи целое число от 1 до 9999.';return;}
+    status.textContent = matches.length ? `Найдено: ${matches.length}` : 'Ничего не найдено.';
+
+  }
+
+  search.addEventListener('input', renderContacts);
+  const tabs=[byId('create-tab'),byId('list-tab')];
+  const positions=[0,0];
+  function switchTab(index){
+    if(tabs[index].getAttribute('aria-selected')==='true') return;
+    positions[1-index]=window.scrollY;
+    tabs.forEach((tab,i)=>{
+      tab.setAttribute('aria-selected',String(i===index));
+      tab.tabIndex=i===index?0:-1;
+      byId(tab.getAttribute('aria-controls')).hidden=i!==index;
+    });
+    tabs[index].focus({preventScroll:true});
+    window.scrollTo(0,positions[index]);
+    if(index && !active && (!loaded || !byId('stale').hidden)) load.click();
+  }
+  tabs.forEach((tab,i)=>{
+    tab.onclick=()=>switchTab(i);
+    tab.onkeydown=e=>{
+      if(!['ArrowRight','ArrowLeft','Home','End'].includes(e.key)) return;
+      e.preventDefault();
+      switchTab(e.key==='Home'?0:e.key==='End'?1:1-i);
+    };
+  });
+
+  load.onclick = async () => {
+
+    if (!tg?.initData) {
+
+      status.textContent = 'Открой локальную базу.';
+
+      return;
+
+    }
+
+    if(close.onclick()===false) return;
+    load.disabled = true;
+    const stale=byId('stale'),wasStale=!stale.hidden;
+    stale.hidden=true;
+
+    loaded = false;byId("agenda").hidden=true;
+
+    contacts = [];
+
+    list.replaceChildren();
+
+    status.textContent = 'Загружаем…';
+
+    try {
+
+      const res = await localRequest( {
+
+        method: 'POST',
+
+        headers:{'x-region':'eu-west-1','Content-Type': 'application/json' },
+
+        body: JSON.stringify({ initData: tg.initData, action: 'list_contacts' })
+
+      });
+
+      const data = await res.json().catch(() => null);
+
+      if (!res.ok || !Array.isArray(data?.contacts)) {
+
+        status.textContent = accessError(res.status) || 'Не удалось загрузить контакты. Нажми «Обновить», чтобы повторить.';
+
+        return;
+
+      }
+
+      contacts = data.contacts;
+      refreshTrades();
+      load.textContent='Обновить';
+      byId('crew').hidden = false;
+
+      loaded = true;renderAgenda();
+
+      renderContacts();
+
+    } catch {
+
+      status.textContent = 'Не удалось получить ответ от сервера.';
+
+    } finally {
+
+      if(!loaded && wasStale) stale.hidden=false;
+      load.disabled = false;
+
+    }
+
+  };
+
+}
+
+</script>
+</main>
+<script>
+const sample={'contact-name':'Synthetic 01','contact-phone':'+12025550173',source:'fixture',purpose:'test',basis:'dummy','new-trade':'Штукатур'};
+function example(){for(const [id,val] of Object.entries(sample)){const f=document.getElementById(id);f.value=val;f.readOnly=true}
+const kind=document.getElementById('new-kind');kind.value='worker';kind.dispatchEvent(new Event('change'))}
+example();
+document.getElementById('edit-trade').readOnly=true;
+document.getElementById('call-note').placeholder='Только Synthetic note';
+document.getElementById('call-note').readOnly=true;
+const demo=document.createElement('button');demo.type='button';demo.textContent='Вставить тестовый итог';demo.onclick=()=>{const f=document.getElementById('call-note');f.value='Synthetic note';f.dispatchEvent(new Event('input',{bubbles:true}))};document.getElementById('call-save').before(demo);
+</script></body>
